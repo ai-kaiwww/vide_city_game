@@ -1,0 +1,36 @@
+import { QUALITY } from '../gfx/pipeline.js';
+import { money } from '../core/util.js';
+const el = (h) => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstChild; };
+const LOGO = '<h1 class="logo"><span>VỊNH</span><span>NEON</span><span>3000</span></h1>';
+export const CONTROLS = [['W A S D', 'đi lại / lái xe'], ['Chuột', 'nhìn, ngắm'], ['Chuột trái', 'bắn / đấm'], ['Chuột phải', 'ngắm kỹ'], ['Shift', 'chạy / tăng tốc'], ['Space', 'nhảy, phản lực / bay lên'], ['C hoặc Q', 'hạ độ cao'], ['F', 'lên / xuống xe'], ['E', 'tương tác, bỏ qua thoại'], ['G', 'gọi xe riêng'], ['1–4', 'đổi vũ khí (hoặc cuộn chuột)'], ['R', 'đổi đài radio'], ['H', 'bóp còi'], ['V', 'đổi khoảng cách máy quay'], ['T', 'tua nhanh 3 giờ'], ['B', 'nhảy múa'], ['M / Tab', 'bản đồ'], ['Esc / P', 'tạm dừng']];
+
+/** Màn tải: hoàng hôn vẽ bằng SVG. */
+export class Loader {
+  constructor(root) {
+    let s = 7; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647); const row = (base, hmin, hmax, w, c, win) => { let x = -20, o = ''; while (x < 1620) { const ww = w * (0.6 + r()), h = hmin + (hmax - hmin) * r() ** 1.6, y = base - h; o += `<path fill="${c}" d="M${x} ${base}V${y}${r() < 0.4 ? `L${x + ww / 2} ${y - h * 0.18}L${x + ww} ${y}` : `H${x + ww}`}V${base}Z"/>`; if (win) for (let k = 0; k < h / 13; k++) if (r() < 0.5) o += `<rect x="${x + 4 + r() * (ww - 14)}" y="${y + 8 + k * 12}" width="${4 + r() * 8}" height="2.4" fill="${r() < 0.5 ? '#ffd9a0' : r() < 0.5 ? '#ff7ac0' : '#7af0ff'}"/>`; x += ww + 4 * r(); } return o; };
+    const cars = Array.from({ length: 7 }, (_, i) => `<g style="animation:fly ${9 + r() * 12}s linear ${-r() * 20}s infinite"><path fill="#1c0c38" d="M0 ${250 + i * 48 + r() * 30}l10-7h16l12 6-6 4H4z"/></g>`).join('');
+    this.el = el(`<div id="load"><svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice"><circle cx="1090" cy="560" r="190" fill="#ffe0a0"/><g fill="#d8447e">${[610, 640, 672, 706].map((y, i) => `<rect x="880" y="${y}" width="420" height="${7 + i * 4}"/>`).join('')}</g>${row(742, 60, 330, 58, '#8a2a78', false)}${row(742, 50, 440, 74, '#4a1a5e', true)}<path fill="#4a1a5e" d="M1322 742L1336 120L1340 40L1344 120L1358 742Z"/>${row(760, 20, 230, 92, '#22103c', true)}${cars}<rect y="738" width="1600" height="170" fill="#1c0c34"/></svg><div class="in">${LOGO}<div class="bar"><i></i></div><p>Đang khởi động…</p></div></div>`);
+    root.append(this.el); this.bar = this.el.querySelector('.bar i'); this.p = this.el.querySelector('p');
+  }
+  set(f, t) { this.bar.style.transform = `scaleX(${f})`; if (t) this.p.textContent = t; }
+  done() { this.el.classList.add('gone'); setTimeout(() => this.el.remove(), 1000); }
+}
+
+/** Menu chính + tạm dừng + cài đặt. `app` cung cấp các hành động. */
+export class Menu {
+  constructor(root, app) {
+    this.app = app; this.main = el(`<div id="menu" class="layer"><div class="wrap">${LOGO}<p class="lead">Thành phố bay bên vịnh, năm 3000. Bạn là Linh, tay lái giao hàng vừa mất ký ức.</p><div class="btns" id="mb"></div></div><p id="credit">Chơi hay nhất bằng Chrome, chuột và bàn phím<br>Mô hình siêu xe: Eric Chadwick, © 2024 Darmstadt Graphics Group (CC BY 4.0)</p></div>`); this.box = el('<div id="pause" class="layer"></div>'); root.append(this.main, this.box);
+    this.main.addEventListener('click', (e) => this.act(e)); this.box.addEventListener('click', (e) => this.act(e)); this.box.addEventListener('input', (e) => { const k = e.target.dataset.r; if (k) this.app.setOpt(k, +e.target.value); });
+  }
+  act(e) { const b = e.target.closest('button'); if (!b) return; const { a, tab, o, v } = b.dataset; this.app.click(); if (tab) { this.tab = tab; this.draw(); } else if (o) { this.app.setOpt(o, v === 'true' ? true : v === 'false' ? false : isNaN(+v) ? v : +v); this.draw(); } else if (a === 'back') this.close(); else if (a === 'opts') this.open('opts'); else if (a === 'keys') this.open('keys'); else if (a === 'new' && this.app.hasSave() && !this.sure) { this.sure = true; this.home(); } else if (a === 'no') { this.sure = false; this.home(); } else if (a) { this.sure = false; this.app[a](); } }
+  home() { const s = this.app.hasSave(); this.main.querySelector('#mb').innerHTML = this.sure ? '<p>Chơi mới sẽ xoá bản lưu hiện tại.</p><button data-a="new">Xoá và chơi mới</button><button data-a="no">Giữ bản lưu</button>' : `${s ? '<button data-a="cont">Chơi tiếp</button>' : ''}<button data-a="new">Chơi mới</button><button data-a="opts">Cài đặt</button><button data-a="keys">Phím điều khiển</button>`; }
+  show(on) { this.main.classList.toggle('on', on); if (on) { this.sure = false; this.home(); } }
+  open(tab, paused) { this.tab = tab; this.paused = paused ?? this.paused; this.isOpen = true; this.draw(); this.box.classList.add('on'); }
+  close() { if (!this.isOpen) return; this.isOpen = false; this.box.classList.remove('on'); if (this.paused) { this.paused = false; this.app.resume(); } }
+  draw() {
+    const o = this.app.opt, g = this.app.game, P = this.paused; const seg = (k, L) => `<div class="seg">${L.map(([v, t]) => `<button data-o="${k}" data-v="${v}" class="${o[k] === v ? 'on' : ''}">${t}</button>`).join('')}</div>`, rng = (k, a, b, s) => `<input type="range" data-r="${k}" min="${a}" max="${b}" step="${s}" value="${o[k]}" aria-label="${k}">`; const T = [...(P ? [['stat', 'Tiến độ']] : []), ['opts', 'Cài đặt'], ['keys', 'Phím']];
+    const body = { opts: () => `<div class="opt"><span>Đồ họa<small>${o.quality === 'auto' ? 'Đang dùng: ' + this.app.quality.name : 'Mức cố định'}</small></span>${seg('quality', [['auto', 'Tự động'], ...Object.entries(QUALITY).map(([k, q]) => [k, q.name])])}</div><div class="opt"><span>Máy quay<small>Êm: không rung, không đổi góc nhìn</small></span>${seg('cam', [[0, 'Êm'], [1, 'Hành động']])}</div><div class="opt"><span>Độ nhạy chuột</span>${rng('sens', 0.3, 2.5, 0.05)}</div><div class="opt"><span>Trục dọc</span>${seg('invert', [[false, 'Thường'], [true, 'Đảo ngược']])}</div><div class="opt"><span>Âm lượng</span>${rng('vol', 0, 1, 0.05)}</div><div class="opt"><span>Nhạc radio</span>${rng('mus', 0, 1, 0.05)}</div><div class="opt"><span>Hiện FPS</span>${seg('fps', [[false, 'Tắt'], [true, 'Bật']])}</div>`, keys: () => `<div class="kgrid">${CONTROLS.map(([k, t]) => `<div><kbd>${k}</kbd>${t}</div>`).join('')}</div>`,
+      stat: () => { const m = g.missions, n = m.order.filter((k) => g.stats.done[k]).length, nx = m.next(); return [['Nhiệm vụ chính', `${n}/6`], ['Nhiệm vụ kế tiếp', nx ? m.def[nx].name : 'Đã xong cốt truyện'], ['Tín dụng', money(g.cash)], ['Ngọc Ký Ức', `${g.stats.gems.length}/${g.gemTotal}`], ['Cuộc đua đã về đích', g.stats.races], ['Cuốc taxi', g.stats.taxi]].map(([a, b]) => `<div class="stat"><span>${a}</span><b>${b}</b></div>`).join(''); } }[this.tab]();
+    this.box.innerHTML = `<div class="panel"><header><div><b>${P ? 'TẠM DỪNG' : 'VỊNH NEON 3000'}</b></div><button data-a="back" aria-label="Đóng">✕</button></header><div class="tabs">${T.map(([k, t]) => `<button data-tab="${k}" class="${k === this.tab ? 'on' : ''}">${t}</button>`).join('')}</div><div class="body">${body}</div><footer><div class="btns row"><button data-a="back">${P ? 'Tiếp tục' : 'Xong'}</button>${P ? `${g.missions.cur ? '<button data-a="abort">Bỏ nhiệm vụ</button>' : ''}<button data-a="quit">Về menu</button>` : ''}</div></footer></div>`;
+  }
+}
