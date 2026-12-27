@@ -10,7 +10,7 @@ const TYPES = ['taxi', 'pod', 'gt', 'truck', 'bus', 'cop', 'bike'];
 /** Phiên bản xa: ~80 tam giác + vệt đèn, để hàng trăm xe vẫn nhẹ. */
 function farGeo(type) {
   const s = SPEC[type], w = s.hw * 1.7, l = s.hl * 1.9, h = s.h; const g = (c, k) => ({ color: c, glow: k, metal: 0, rough: 0.6 });
-  return mergeParts([{ geo: B, m: M4(0, h * 0.36, 0, w, h * 0.42, l), color: 0xffffff, paint: 1, metal: 0.5, rough: 0.3 }, { geo: B, m: M4(0, h * 0.7, -l * 0.06, w * 0.76, h * 0.42, l * 0.52), color: 0x0a1420, metal: 0.9, rough: 0.1 }, { geo: B, m: M4(0, h * 0.12, 0, w * 0.8, 0.12, l * 0.8), ...g(type === 'pod' ? 0xff4ac0 : 0x2ad8ff, 2.2) },
+  return mergeParts([{ geo: B, m: M4(0, h * 0.36, 0, w, h * 0.42, l), color: 0xffffff, paint: 1, metal: 0.5, rough: 0.3 }, { geo: B, m: M4(0, h * 0.7, -l * 0.06, w * 0.76, h * 0.42, l * 0.52), color: 0x0a1420, metal: 0.9, rough: 0.1 }, { geo: B, m: M4(0, h * 0.12, 0, w * 0.8, 0.12, l * 0.8), ...g(type === 'pod' ? 0x7ad4ff : 0x2ad8ff, 2.2) },
     { geo: B, m: M4(0, h * 0.38, l * 0.5, w * 0.8, 0.14, 0.1), ...g(0xe8f6ff, 4) }, { geo: B, m: M4(0, h * 0.45, -l * 0.5, w * 0.84, 0.14, 0.1), ...g(0xff1c3c, 3.4) }, { geo: B, m: M4(0, h * 0.4, -l * 0.5 - 2.6, 0.22, 0.05, 5), ...g(0xff2a4a, 0.8) }]);
 }
 /** Vẽ hàng loạt xe bằng InstancedMesh, 2 mức chi tiết. */

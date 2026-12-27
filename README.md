@@ -13,7 +13,7 @@ npm run build    # xuất bản vào dist/
 npm run preview  # chạy thử bản dist/
 ```
 
-Thư mục `dist/` là trang tĩnh, đưa lên Netlify, GitHub Pages hay máy chủ nào cũng được. Nên dùng Chrome hoặc Edge, bật tăng tốc phần cứng.
+Thư mục `dist/` là trang tĩnh, đưa lên máy chủ nào cũng được. Với Netlify nối Git thì chỉ cần push: `netlify.toml` đã khai báo lệnh build và thư mục phát. Nếu kéo thả thủ công, hãy kéo thư mục `dist/`, đừng kéo cả repo (trình duyệt không chạy được mã nguồn chưa build nên trang sẽ trắng). Nên dùng Chrome hoặc Edge, bật tăng tốc phần cứng.
 
 ## Trong game có gì
 

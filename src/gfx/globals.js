@@ -15,11 +15,12 @@ export const G = {
   uReflMat: { value: new THREE.Matrix4() },
   uReflOn: { value: 1 },
   uDetail: { value: 1 },
+  uLite: { value: 0 }, // 1 khi vẽ vào gương phản chiếu: tô nhà bằng công thức rút gọn
   uFocus: { value: new THREE.Vector3() },
 };
 
 export const GLSL_COMMON = /* glsl */ `
-uniform float uTime, uNight, uWet, uReflOn, uDetail;
+uniform float uTime, uNight, uWet, uReflOn, uDetail, uLite;
 uniform vec3 uSunDir, uFogA, uFogB, uFogC, uFocus;
 uniform vec4 uFogP;
 uniform sampler2D uNoise, uRefl;
@@ -29,7 +30,7 @@ float h21(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); retur
 vec3 h23(vec2 p){ vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973)); q+=dot(q,q.yxz+33.33); return fract((q.xxy+q.yzz)*q.zyx); }
 vec3 atmoColor(vec3 rd){
   float s=max(dot(rd,uSunDir),0.);
-  return mix(uFogA,uFogB,clamp(pow(s,5.)*.75+pow(s,40.)*.25,0.,1.));
+  return mix(uFogA,uFogB,clamp(pow(s,6.)*.6+pow(s,40.)*.4,0.,1.));
 }
 vec3 applyAtmo(vec3 col, vec3 wv){
   float d=length(wv); vec3 rd=wv/max(d,1e-3);
@@ -37,13 +38,13 @@ vec3 applyAtmo(vec3 col, vec3 wv){
   float k=rd.y*uFogP.y;
   float e=clamp(-d*k,-30.,4.);
   float amt=uFogP.x*exp(-h0*uFogP.y)*(abs(k)<1e-5?d:(1.-exp(e))/k);
-  amt=max(amt,0.)+d*uFogP.z;
+  amt=max(amt,0.)+d*uFogP.z+pow(d*.00019,3.); // gần thì trong veo, chỉ tan vào chân trời ở rất xa
   float f=1.-exp(-amt);
   vec3 fc=atmoColor(rd);
   // Quầng neon hắt lên màn sương thấp vào ban đêm
   float hy=max(cameraPosition.y+wv.y,0.);
   float hue=.5+.5*sin((cameraPosition.x+wv.x)*.0031+sin((cameraPosition.z+wv.z)*.0027)*1.7);
-  vec3 city=mix(uFogC,uFogC.bgr*vec3(.55,.9,1.1),hue);
+  vec3 city=mix(uFogC,uFogC*vec3(.55,1.1,1.3),hue);
   fc+=city*uFogP.w*exp(-hy*.011);
   return mix(col,fc,f);
 }

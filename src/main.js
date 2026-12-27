@@ -26,7 +26,7 @@ const ui = document.querySelector('#ui'), canvas = document.querySelector('#c');
 const load = new Loader(ui); const breathe = () => new Promise((r) => setTimeout(r, 0)); const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const TIERS = ['low', 'medium', 'high', 'ultra'];
 /** Cảnh quay cho menu: [từ, đến, nhìn từ, nhìn đến]. */
-const SHOTS = [[V(-150, 26, 1010), V(120, 34, 985), V(-20, 34, 700), V(20, 60, 600)], [V(330, 150, 640), V(210, 205, 520), V(0, 170, 0), V(-60, 230, -60)], [V(-60, 7, 846), V(60, 9, 838), V(200, 12, 836), V(300, 16, 832)], [V(-520, 120, 420), V(-380, 150, 300), V(-60, 150, -60), V(0, 200, 0)], [V(160, 60, 1330), V(-40, 46, 1290), V(0, 44, 1140), V(-20, 70, 900)]];
+const SHOTS = [[V(-150, 26, 1010), V(120, 34, 985), V(-20, 34, 700), V(20, 60, 600)], [V(330, 150, 640), V(230, 215, 520), V(0, 190, 0), V(-40, 270, -60)], [V(-60, 7, 846), V(60, 9, 838), V(200, 12, 836), V(300, 16, 832)], [V(-900, 230, 340), V(-620, 300, 420), V(0, 190, -40), V(-20, 260, -40)], [V(160, 60, 1330), V(-40, 46, 1290), V(0, 44, 1140), V(-20, 70, 900)]];
 
 class App {
   async boot() {
@@ -34,7 +34,7 @@ class App {
     canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.fatal('Trình duyệt vừa ngắt đồ họa. Hãy tải lại trang.'); });
     const scene = (this.scene = new THREE.Scene()), camera = (this.camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.25, 9000));
     load.set(0.03, 'Đang tải mô hình…'); const VN = 'PHỞ BÁNH MÌ ĐẠI LỘ Neon'; await Promise.all([document.fonts.load('700 64px "Chakra Petch"', VN), document.fonts.load('600 16px "Chakra Petch"', VN), document.fonts.load('500 16px "Be Vietnam Pro"', VN)]);
-    const models = loadModels((f) => load.set(0.03 + f * 0.12)); const sky = (this.sky = new Sky(scene, r)); sky.hour = 17.7; const col = new Colliders(), city = new City(scene, col);
+    const models = loadModels((f) => load.set(0.03 + f * 0.12)); const sky = (this.sky = new Sky(scene, r)); sky.hour = 9.6; const col = new Colliders(), city = new City(scene, col);
     load.set(0.15, 'Đang xây thành phố năm 3000…'); let t = performance.now(); for (const p of city.build()) if (performance.now() - t > 40) { load.set(0.15 + (p || 0) * 0.4); await breathe(); t = performance.now(); }
     const M = await models; setCarModels(M.car_hi.scene, M.car_lo.scene); initRigs(M); load.set(0.58, 'Đang thả xe bay lên trời…'); await breathe();
     const props = new Props(scene, city), traffic = new Traffic(scene, QUALITY.high), decor = new Decor(scene, city, M); await breathe();
@@ -49,7 +49,7 @@ class App {
     this.fpsE = Object.assign(document.createElement('div'), { id: 'fps' }); this.fpsE.style.cssText = 'position:absolute;left:8px;top:4px;font:600 13px var(--t);opacity:.85'; ui.append(this.fpsE);
     this.toMenu(); this.last = performance.now(); requestAnimationFrame((n) => this.frame(n)); load.done(); document.title = 'VỊNH NEON 3000';
   }
-  fatal(t) { this.dead = true; const d = document.createElement('div'); d.style.cssText = 'position:absolute;inset:0;display:grid;place-items:center;background:#0c0720;font-size:20px;padding:30px;text-align:center'; d.textContent = t; ui.append(d); }
+  fatal(t) { this.dead = true; const d = document.createElement('div'); d.style.cssText = 'position:absolute;inset:0;display:grid;place-items:center;background:#0a2a52;font-size:20px;padding:30px;text-align:center'; d.textContent = t; ui.append(d); }
 
   // ------------------------------------------------------------ chất lượng
   /** Dựng sẵn shader ở vài góc nhìn rồi đo máy để chọn mức đồ họa vừa sức. */
@@ -57,7 +57,8 @@ class App {
     const g = this.game, cam = this.camera, gl = this.r.getContext(), px = new Uint8Array(4); const draw = () => { this.r.info.reset(); this.pipe.render(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); };
     const auto = this.opt.quality === 'auto'; this.tier = auto ? 'high' : this.opt.quality; this.setTier(this.tier); g.fx.warm?.(); let i = 0; for (const s of SHOTS) { cam.position.copy(s[0]); cam.lookAt(s[2]); g.traffic.started = false; for (let k = 0; k < 6; k++) g.update(0.05, this.input); draw(); load.set(0.78 + ++i * 0.035); await breathe(); }
     const time = () => { draw(); draw(); let best = 1e9; for (let b = 0; b < 4; b++) { const t = performance.now(); for (let k = 0; k < 4; k++) draw(); best = Math.min(best, (performance.now() - t) / 4); if (best > 60) break; } return best; };
-    if (auto) { let ms = Math.max(...[1, 2].map((k) => { cam.position.copy(SHOTS[k][0]); cam.lookAt(SHOTS[k][2]); return time(); })); if (ms > 34) this.tier = 'low'; else if (ms > 15.5) this.tier = 'medium'; this.bench = ms; if (this.tier !== 'high') { this.setTier(this.tier); draw(); } }
+    const bench = () => Math.max(...[1, 2].map((k) => { cam.position.copy(SHOTS[k][0]); cam.lookAt(SHOTS[k][2]); return time(); }));
+    if (auto) { let ms = bench(); if (ms > 15.5) { await new Promise((r) => setTimeout(r, 500)); ms = Math.min(ms, bench()); } /* lần đầu driver còn biên dịch shader nên đo lại cho công bằng */ if (ms > 34) this.tier = 'low'; else if (ms > 15.5) this.tier = 'medium'; this.bench = ms; if (this.tier !== 'high') { this.setTier(this.tier); draw(); } }
   }
   get quality() { return QUALITY[this.tier]; }
   setTier(k) { this.tier = k; const q = QUALITY[k], m = this.city.mats, D = (d, n, on) => { if ((n in d.defines) === on) return; on ? (d.defines[n] = '') : delete d.defines[n]; d.needsUpdate = true; }; D(m.solid, 'INTERIOR', q.detail > 0); D(m.ground, 'REFLECT', q.refl > 0); this.sky.sun.shadow.mapSize.setScalar(q.shadow); this.sky.sun.shadow.map?.dispose(); this.sky.sun.shadow.map = null; this.pipe.setQuality(q); this.game.setQuality(q); this.avg = 0; this.slowT = this.fastT = 0; this.cap = 1; }
@@ -75,10 +76,10 @@ class App {
   hasSave() { return this.game.hasSave(); }
   applyOpt() { const o = this.opt; this.audio.vol = o.vol; this.audio.mus = o.mus; this.input.sens = o.sens; }
   setOpt(k, v) { this.opt[k] = v; this.applyOpt(); if (k === 'quality') { this.setTier(v === 'auto' ? (this.bench ? (this.bench > 34 ? 'low' : this.bench > 15.5 ? 'medium' : 'high') : this.tier) : v); this.dirty = true; } this.game.saveOpt(); }
-  toMenu() { this.game.state = 'menu'; this.held = false; this.input.enabled = false; this.input.unlock(); this.hud.show(false); this.menu.show(true); this.shot = 0; this.shotT = 0; this.sky.hour = 17.7; this.sky.apply(true); this.game.traffic.started = false; }
+  toMenu() { this.game.state = 'menu'; this.held = false; this.input.enabled = false; this.input.unlock(); this.hud.show(false); this.menu.show(true); this.shot = 0; this.shotT = 0; this.sky.hour = 9.6; this.sky.apply(true); this.game.traffic.started = false; }
   play() { this.menu.show(false); this.game.cine = null; this.game.fadeV = undefined; this.pipe.fx.fade = 1; this.game.begin(); this.game.fadeTo(0); this.hud.show(true); this.hold(false); }
   cont() { this.game.load(); this.play(); }
-  new() { this.game.reset(); this.sky.hour = 17.2; this.sky.apply(true); this.play(); setTimeout(() => this.hud.toast('Ông Sáu Titan đang đợi ở dấu ! gần bãi biển', 5), 1600); }
+  new() { this.game.reset(); this.sky.hour = 8.6; this.sky.apply(true); this.play(); setTimeout(() => this.hud.toast('Ông Sáu Titan đang đợi ở dấu ! gần bãi biển', 5), 1600); }
   pause() { if (!this.live) return; this.hold(true); this.menu.open('stat', true); }
   resume() { this.hold(false); }
   abort() { this.game.missions.fail('Bạn đã bỏ nhiệm vụ'); this.menu.close(); }

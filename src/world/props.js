@@ -32,7 +32,7 @@ function leafTex(kind) {
   const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); const r = mulberry(kind + 3);
   if (kind === 0) { // lá dừa: gân giữa + lá chét
     g.translate(0, 128); for (let k = 0; k < 46; k++) { const x = 6 + k * 5.3, L = Math.sin(Math.min(1, (k + 4) / 46) * Math.PI) * 104 + 16; for (const s of [-1, 1]) { g.strokeStyle = `hsl(${88 + r() * 24},${46 + r() * 16}%,${46 + r() * 26}%)`; g.lineWidth = 4.4; g.beginPath(); g.moveTo(x, 0); g.quadraticCurveTo(x + 16, s * L * 0.55, x + 30, s * L); g.stroke(); } } g.strokeStyle = '#a8b070'; g.lineWidth = 6; g.beginPath(); g.moveTo(0, 0); g.lineTo(250, 0); g.stroke();
-  } else for (let k = 0; k < 230; k++) { const a = r() * TAU, d = Math.sqrt(r()) * 104, x = 128 + Math.cos(a) * d, y = 128 + Math.sin(a) * d; g.save(); g.translate(x, y); g.rotate(r() * TAU); g.fillStyle = kind === 1 ? `hsl(${84 + r() * 34},${42 + r() * 22}%,${44 + r() * 32}%)` : `hsl(${318 + r() * 28},${70 + r() * 25}%,${66 + r() * 24}%)`; g.beginPath(); g.ellipse(0, 0, kind === 1 ? 14 : 10, kind === 1 ? 6 : 8, 0, 0, 7); g.fill(); g.restore(); }
+  } else for (let k = 0; k < 230; k++) { const a = r() * TAU, d = Math.sqrt(r()) * 104, x = 128 + Math.cos(a) * d, y = 128 + Math.sin(a) * d; g.save(); g.translate(x, y); g.rotate(r() * TAU); g.fillStyle = kind === 1 ? `hsl(${84 + r() * 34},${42 + r() * 22}%,${44 + r() * 32}%)` : `hsl(${200 + r() * 16},${60 + r() * 35}%,${80 + r() * 18}%)`; g.beginPath(); g.ellipse(0, 0, kind === 1 ? 14 : 10, kind === 1 ? 6 : 8, 0, 0, 7); g.fill(); g.restore(); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 function foliageGeo(kind) {
@@ -45,11 +45,11 @@ const cyl = (a, b, h, n = 8) => new THREE.CylinderGeometry(a, b, h, n), box = ne
 
 const PROP_GEO = {
   lamp: () => mergeParts([
-    { geo: cyl(0.09, 0.16, 7.4), m: M4(0, 3.7, 0), color: 0x2a2d3a, metal: 0.8, rough: 0.35 }, { geo: cyl(0.3, 0.36, 0.5), m: M4(0, 0.25, 0), color: 0x1c1e28, metal: 0.7 }, { geo: box, m: M4(1.25, 7.55, 0, 2.7, 0.1, 0.22, 0, 0, 0.1), color: 0x2a2d3a, metal: 0.8, rough: 0.3 },
-    { geo: box, m: M4(1.55, 7.5, 0, 1.9, 0.05, 0.16, 0, 0, 0.1), color: 0xffdcae, glow: 2.4 }, { geo: box, m: M4(0.13, 2.6, 0, 0.05, 3.2, 0.05), color: 0x18d8ff, glow: 1.3 }]),
-  bench: () => mergeParts([{ geo: box, m: M4(0, 0.45, 0, 2.2, 0.1, 0.55), color: 0xd8d4e4, metal: 0.2 }, { geo: box, m: M4(0, 0.2, 0, 1.7, 0.4, 0.3), color: 0x24242e }, { geo: box, m: M4(0, 0.38, 0.29, 2.1, 0.04, 0.03), color: 0xff2d8a, glow: 1.6 }]),
-  umbrella: () => mergeParts([{ geo: new THREE.ConeGeometry(1.7, 0.55, 10), m: M4(0, 2.45, 0), color: 0xff5a8a, metal: 0, rough: 0.8 }, { geo: new THREE.ConeGeometry(1.2, 0.42, 10), m: M4(0, 2.56, 0), color: 0xfff2e6, metal: 0, rough: 0.8 }, { geo: cyl(0.04, 0.04, 2.6, 6), m: M4(0, 1.3, 0), color: 0xdddddd }, { geo: box, m: M4(1, 0.28, 0, 0.7, 0.1, 1.9), color: 0x35d8d0, metal: 0 }, { geo: box, m: M4(1, 0.52, -0.8, 0.7, 0.1, 0.8, -0.9), color: 0x35d8d0, metal: 0 }]),
-  stall: () => mergeParts([{ geo: box, m: M4(0, 0.55, 0, 2.6, 1.1, 1.2), color: 0x8a3a3a, rough: 0.6 }, { geo: box, m: M4(0, 1.13, 0, 2.8, 0.08, 1.4), color: 0xd8c8a8 }, { geo: box, m: M4(0, 2.5, 0.2, 3.1, 0.08, 2.1, 0.16), color: 0xe8483a, metal: 0, rough: 0.8 }, { geo: box, m: M4(0, 2.36, 1.18, 3, 0.3, 0.05), color: 0xffb050, glow: 1.6 }, { geo: cyl(0.04, 0.04, 2.5, 5), m: M4(-1.3, 1.25, 0.6), color: 0x444444 }, { geo: cyl(0.04, 0.04, 2.5, 5), m: M4(1.3, 1.25, 0.6), color: 0x444444 }, { geo: sph(8), m: M4(-0.6, 1.3, 0, 0.26, 0.2, 0.26), color: 0xffc070, glow: 0.5 }, { geo: sph(8), m: M4(0.5, 1.3, 0.1, 0.3, 0.2, 0.3), color: 0x9ad070 }]),
+    { geo: cyl(0.09, 0.16, 7.4), m: M4(0, 3.7, 0), color: 0xe4ecf4, metal: 0.4, rough: 0.3 }, { geo: cyl(0.3, 0.36, 0.5), m: M4(0, 0.25, 0), color: 0xb8c8d8, metal: 0.5 }, { geo: box, m: M4(1.25, 7.55, 0, 2.7, 0.1, 0.22, 0, 0, 0.1), color: 0xe4ecf4, metal: 0.4, rough: 0.3 },
+    { geo: box, m: M4(1.55, 7.5, 0, 1.9, 0.05, 0.16, 0, 0, 0.1), color: 0xf2f8ff, glow: 2.4 }, { geo: box, m: M4(0.13, 2.6, 0, 0.05, 3.2, 0.05), color: 0x18d8ff, glow: 1.3 }]),
+  bench: () => mergeParts([{ geo: box, m: M4(0, 0.45, 0, 2.2, 0.1, 0.55), color: 0xd8d4e4, metal: 0.2 }, { geo: box, m: M4(0, 0.2, 0, 1.7, 0.4, 0.3), color: 0xb4c4d4 }, { geo: box, m: M4(0, 0.38, 0.29, 2.1, 0.04, 0.03), color: 0x35c8ff, glow: 1.6 }]),
+  umbrella: () => mergeParts([{ geo: new THREE.ConeGeometry(1.7, 0.55, 10), m: M4(0, 2.45, 0), color: 0x58b4f8, metal: 0, rough: 0.8 }, { geo: new THREE.ConeGeometry(1.2, 0.42, 10), m: M4(0, 2.56, 0), color: 0xfff2e6, metal: 0, rough: 0.8 }, { geo: cyl(0.04, 0.04, 2.6, 6), m: M4(0, 1.3, 0), color: 0xdddddd }, { geo: box, m: M4(1, 0.28, 0, 0.7, 0.1, 1.9), color: 0x35d8d0, metal: 0 }, { geo: box, m: M4(1, 0.52, -0.8, 0.7, 0.1, 0.8, -0.9), color: 0x35d8d0, metal: 0 }]),
+  stall: () => mergeParts([{ geo: box, m: M4(0, 0.55, 0, 2.6, 1.1, 1.2), color: 0xdce8f2, rough: 0.6 }, { geo: box, m: M4(0, 1.13, 0, 2.8, 0.08, 1.4), color: 0xd8c8a8 }, { geo: box, m: M4(0, 2.5, 0.2, 3.1, 0.08, 2.1, 0.16), color: 0x4aa4f0, metal: 0, rough: 0.8 }, { geo: box, m: M4(0, 2.36, 1.18, 3, 0.3, 0.05), color: 0xffb050, glow: 1.6 }, { geo: cyl(0.04, 0.04, 2.5, 5), m: M4(-1.3, 1.25, 0.6), color: 0x444444 }, { geo: cyl(0.04, 0.04, 2.5, 5), m: M4(1.3, 1.25, 0.6), color: 0x444444 }, { geo: sph(8), m: M4(-0.6, 1.3, 0, 0.26, 0.2, 0.26), color: 0xffc070, glow: 0.5 }, { geo: sph(8), m: M4(0.5, 1.3, 0.1, 0.3, 0.2, 0.3), color: 0x9ad070 }]),
   lantern: () => mergeParts([{ geo: sph(9), m: M4(0, 0, 0, 0.36, 0.44, 0.36), color: 0xffffff, paint: 1, glow: 1.25 }, { geo: cyl(0.12, 0.12, 0.12, 8), m: M4(0, 0.44, 0), color: 0x3a2020 }, { geo: cyl(0.03, 0.05, 0.4, 5), m: M4(0, -0.6, 0), color: 0xffcc66, glow: 0.8 }]),
   trunk: () => { const p = []; for (let k = 0; k < 6; k++) p.push({ geo: cyl(0.13 - k * 0.006, 0.155 - k * 0.006, 1.34, 8), m: M4(Math.sin(k * 0.32) * 0.16 - 0.1, 0.62 + k * 1.24, 0), color: k % 2 ? 0x8a6a50 : 0x7a5a44, metal: 0, rough: 0.95 }); return mergeParts(p); },
   trunk2: () => mergeParts([{ geo: cyl(0.14, 0.26, 3.4, 7), m: M4(0, 1.7, 0), color: 0x5c4438, metal: 0, rough: 0.95 }, { geo: cyl(0.06, 0.12, 2, 5), m: M4(0.5, 3.8, 0.1, 1, 1, 1, 0, 0, -0.7), color: 0x5c4438, metal: 0, rough: 0.95 }, { geo: cyl(0.06, 0.12, 2, 5), m: M4(-0.4, 3.8, 0.3, 1, 1, 1, 0.4, 0, 0.6), color: 0x5c4438, metal: 0, rough: 0.95 }]),
@@ -82,11 +82,11 @@ export class Props {
     S.push(new Scatter(scene, [[folG[0], folM[0]], [PROP_GEO.trunk(), pm]], trees[0], 700, 500, { refl: true })); const t2 = PROP_GEO.trunk2();
     S.push(new Scatter(scene, [[folG[1], folM[1]], [t2, pm]], trees[1], 620, 640, { refl: false })); S.push(new Scatter(scene, [[folG[2], folM[2]], [t2, pm]], trees[2], 620, 640, { refl: true }));
     for (const k of ['bench', 'umbrella', 'stall']) { const its = city.props.filter((p) => p[0] === k).map(([, x, y, z, a]) => item(x, y, z, a)); if (its.length) S.push(new Scatter(scene, [[PROP_GEO[k](), pm]], its, 260, 160)); }
-    const LC = [[1, 0.13, 0.06], [1, 0.5, 0.08], [1, 0.12, 0.45], [0.1, 0.75, 1]];
+    const LC = [[0.35, 0.75, 1], [1, 0.78, 0.4], [0.8, 0.93, 1], [0.1, 0.7, 1]];
     S.push(new Scatter(scene, [[PROP_GEO.lantern(), pm, { color: true, cast: false }]], city.lanterns.map(([x, y, z, c]) => item(x, y, z, 0, 1, LC[c] || LC[0])), 300, 420, { refl: true }));
     // Đèn báo hàng không trên nóc nhà
     const bp = new Float32Array(city.beacons.flat()); const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.BufferAttribute(bp, 3)); this.beaconGeo = bg;
-    for (const [x, z] of city.lamps) city.emitters.push([x, 6.8, z, 0xffd0a0, 1]);
+    for (const [x, z] of city.lamps) city.emitters.push([x, 6.8, z, 0xdcecff, 1]);
   }
   update(p) { for (const s of this.sc) s.update(p); }
 }

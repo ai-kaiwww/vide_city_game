@@ -2,18 +2,18 @@ import * as THREE from 'three';
 import { G, GLSL_COMMON } from './globals.js';
 import { lerp, clamp } from '../core/util.js';
 
-// Bảng màu theo giờ: hoàng hôn "vice" hồng–cam–tím, đêm neon chàm, ngày trong xanh.
+// Bảng màu theo giờ: trời xanh trong, chân trời trắng sữa; đêm xanh biển sâu với ánh băng.
 const KEYS = [
-  { h: 0, zen: 0x040618, mid: 0x140f3a, hor: 0x32195c, glow: 0x3a2a78, sun: 0x8fa8ff, sunI: 0.75, hs: 0x4a50c0, hg: 0xc0409a, hi: 0.5, den: 1.0, night: 1, city: 0.5, exp: 1.0 },
-  { h: 4.6, zen: 0x060a24, mid: 0x1d1650, hor: 0x4a2670, glow: 0x6a3a90, sun: 0x8fa8ff, sunI: 0.6, hs: 0x4a50c0, hg: 0xc0409a, hi: 0.5, den: 1.1, night: 1, city: 0.45, exp: 1.0 },
-  { h: 6.1, zen: 0x23306f, mid: 0x9a5aa0, hor: 0xff9a86, glow: 0xffc08a, sun: 0xffa878, sunI: 2.2, hs: 0x9a8ad8, hg: 0xb07a90, hi: 0.8, den: 1.6, night: 0.55, city: 0.12, exp: 1.0 },
-  { h: 8, zen: 0x2a6fc4, mid: 0x73b4e6, hor: 0xf3d6c8, glow: 0xffe8c4, sun: 0xffe2b8, sunI: 4.4, hs: 0x98c4f5, hg: 0x9a8f88, hi: 0.62, den: 0.9, night: 0, city: 0, exp: 0.92 },
-  { h: 12.5, zen: 0x1c62c0, mid: 0x5aa8e8, hor: 0xc8e2f2, glow: 0xfff3d8, sun: 0xfff2dc, sunI: 5.0, hs: 0x98c8f8, hg: 0x9a948c, hi: 0.62, den: 0.7, night: 0, city: 0, exp: 0.88 },
-  { h: 16, zen: 0x2a5cb4, mid: 0x7ea6dc, hor: 0xffd2a8, glow: 0xffd79a, sun: 0xffd29a, sunI: 4.6, hs: 0x98b4f0, hg: 0xa08878, hi: 0.6, den: 0.85, night: 0.04, city: 0, exp: 0.94 },
-  { h: 17.7, zen: 0x263a92, mid: 0xb85a9c, hor: 0xff9a62, glow: 0xffbe6a, sun: 0xffa866, sunI: 4.6, hs: 0x5a78d8, hg: 0x94687a, hi: 0.62, den: 1.0, night: 0.42, city: 0.12, exp: 1.0 },
-  { h: 18.6, zen: 0x141a58, mid: 0x6a3a94, hor: 0xe0607e, glow: 0xff8a58, sun: 0xff8a60, sunI: 2.1, hs: 0x4a66d0, hg: 0x9a4c74, hi: 0.6, den: 1.0, night: 0.8, city: 0.3, exp: 1.05 },
-  { h: 19.6, zen: 0x080926, mid: 0x2a1658, hor: 0x6a2a7c, glow: 0x8a3a80, sun: 0x8fa8ff, sunI: 0.7, hs: 0x4a50c0, hg: 0xc0409a, hi: 0.52, den: 1.1, night: 1, city: 0.48, exp: 1.02 },
-  { h: 24, zen: 0x040618, mid: 0x140f3a, hor: 0x32195c, glow: 0x3a2a78, sun: 0x8fa8ff, sunI: 0.75, hs: 0x4a50c0, hg: 0xc0409a, hi: 0.5, den: 1.0, night: 1, city: 0.5, exp: 1.0 },
+  { h: 0, zen: 0x020a20, mid: 0x0a2350, hor: 0x1f5088, glow: 0x3a76b4, sun: 0xc8dcff, sunI: 1.0, hs: 0x6a8cd0, hg: 0x3a6498, hi: 0.44, den: 0.42, night: 1, city: 0.2, exp: 1.08 },
+  { h: 4.6, zen: 0x04102e, mid: 0x123468, hor: 0x2f669e, glow: 0x5a90c4, sun: 0xb8d4ff, sunI: 1.1, hs: 0x6a8cd0, hg: 0x3a6498, hi: 0.44, den: 0.5, night: 1, city: 0.18, exp: 1.05 },
+  { h: 6.1, zen: 0x2558ac, mid: 0x78aee4, hor: 0xdce9f6, glow: 0xffe9cf, sun: 0xffe6cc, sunI: 2.6, hs: 0x9cc4f4, hg: 0x9fb8d4, hi: 0.8, den: 0.6, night: 0.42, city: 0.03, exp: 1.0 },
+  { h: 8, zen: 0x1a62c8, mid: 0x5caef2, hor: 0xbce0fc, glow: 0xf2f9ff, sun: 0xfff3e0, sunI: 4.3, hs: 0xc8e2fc, hg: 0xc4d4e2, hi: 1.0, den: 0.3, night: 0, city: 0, exp: 0.98 },
+  { h: 12.5, zen: 0x145ac4, mid: 0x4aa4f0, hor: 0xb4ddfc, glow: 0xf2f9ff, sun: 0xfff8ee, sunI: 4.7, hs: 0xc8e2fc, hg: 0xc4d4e2, hi: 1.0, den: 0.28, night: 0, city: 0, exp: 0.95 },
+  { h: 16, zen: 0x1b60c4, mid: 0x5cacee, hor: 0xc2e1fa, glow: 0xfff4e2, sun: 0xfff0d8, sunI: 4.5, hs: 0xc8e0fa, hg: 0xc4d2e0, hi: 1.0, den: 0.3, night: 0, city: 0, exp: 0.98 },
+  { h: 17.7, zen: 0x1f56b0, mid: 0x74ace4, hor: 0xe6ecf4, glow: 0xffe4be, sun: 0xffe2b8, sunI: 4.2, hs: 0xb4d2f6, hg: 0xb4c4d8, hi: 0.95, den: 0.42, night: 0.16, city: 0.02, exp: 1.02 },
+  { h: 18.6, zen: 0x12347e, mid: 0x4a80c8, hor: 0xb4cdec, glow: 0xffdcc0, sun: 0xffd8bc, sunI: 2.2, hs: 0x86aee8, hg: 0x7ea2cc, hi: 0.72, den: 0.46, night: 0.66, city: 0.1, exp: 1.04 },
+  { h: 19.6, zen: 0x051538, mid: 0x14407e, hor: 0x3a76b4, glow: 0x5c94cc, sun: 0xb8d4ff, sunI: 1.15, hs: 0x6a8cd0, hg: 0x3a6498, hi: 0.44, den: 0.46, night: 1, city: 0.18, exp: 1.06 },
+  { h: 24, zen: 0x020a20, mid: 0x0a2350, hor: 0x1f5088, glow: 0x3a76b4, sun: 0xc8dcff, sunI: 1.0, hs: 0x6a8cd0, hg: 0x3a6498, hi: 0.44, den: 0.42, night: 1, city: 0.2, exp: 1.08 },
 ].map((k) => { for (const c of ['zen', 'mid', 'hor', 'glow', 'sun', 'hs', 'hg']) k[c] = new THREE.Color(k[c]); return k; });
 
 const SKY_FRAG = /* glsl */ `
@@ -52,11 +52,11 @@ void main(){
       vec2 o=fract(g)-.5-(h.xy-.5)*.7; float m=step(.86,h.z);
       float tw=.7+.3*sin(uTime*(1.+h.x*3.)+h.y*40.);
       float b=m*smoothstep(.11,.0,length(o))*tw*(h.z-.86)*9.;
-      stc+=b*mix(vec3(.7,.85,1.),vec3(1.,.75,.6),h.x);
+      stc+=b*mix(vec3(.6,.82,1.),vec3(1.,.96,.88),h.x);
     }
     float band=exp(-pow(dot(rd,normalize(vec3(.5,.42,-.75))),2.)*14.);
     float neb=texture2D(uNoise,sp*.35).r*texture2D(uNoise,sp*.9+.3).g;
-    stc=stc*(1.+band*1.6)+band*neb*neb*vec3(1.1,.55,1.7)*.85;
+    stc=stc*(1.+band*1.6)+band*neb*neb*vec3(.45,.85,1.6)*.95;
     float hz=smoothstep(.02,.35,y);
     col+=stc*uStars*hz;
     // Hành tinh có vành đai (thuộc địa "Lạc Long") – biểu tượng của bầu trời năm 3000
@@ -70,10 +70,10 @@ void main(){
       float lit=clamp(dot(n,normalize(vec3(.75,.35,.45)))*1.25+.12,0.,1.);
       float lat=dot(n,rn);
       float bn=texture2D(uNoise,vec2(lat*1.3+.1,lat*.4+n.x*.05)).r;
-      vec3 pc1=mix(vec3(.95,.55,.45),vec3(.45,.35,.85),smoothstep(.35,.65,bn));
-      pc1=mix(pc1,vec3(1.,.85,.7),smoothstep(.55,.75,texture2D(uNoise,vec2(lat*3.,n.x*.12)).g)*.6);
+      vec3 pc1=mix(vec3(.86,.93,1.),vec3(.26,.52,.92),smoothstep(.35,.65,bn));
+      pc1=mix(pc1,vec3(.96,.98,1.),smoothstep(.55,.75,texture2D(uNoise,vec2(lat*3.,n.x*.12)).g)*.6);
       float rim=pow(1.-max(dot(n,-rd),0.),3.);
-      pcol=pc1*lit*.95+rim*lit*vec3(.7,.6,1.)*.8;
+      pcol=pc1*lit*.95+rim*lit*vec3(.6,.85,1.)*.8;
     }
     float pd=dot(rn,rd); float rt=dot(rn,pc)/pd; vec3 rp=rd*rt-pc; float rr=length(rp);
     float ring=0.; vec3 rcol=vec3(0.);
@@ -82,7 +82,7 @@ void main(){
       ring=smoothstep(0.,.05,q)*smoothstep(1.,.85,q)*smoothstep(.3,.72,g);
       float behind=(th>0.&&rt>th)?0.:1.; ring*=behind;
       float sh=smoothstep(R*.9,R*1.05,length(cross(rp,normalize(vec3(.75,.35,.45)))))+step(0.,dot(rp,vec3(.75,.35,.45)));
-      rcol=mix(vec3(1.,.78,.62),vec3(.72,.66,1.),q)*clamp(sh,.12,1.);
+      rcol=mix(vec3(1.,.98,.94),vec3(.55,.78,1.),q)*clamp(sh,.12,1.);
     }
     float vis=mix(.38,1.,uNight)*smoothstep(-.02,.2,y);
     col=mix(col,mix(col*.75,vec3(0.),uNight*.8)+pcol*mix(.42,.95,uNight),ab*vis);
@@ -95,14 +95,14 @@ void main(){
     float seg=atan(rd.x,rd.y+.3);
     float ow=.0052; float o=smoothstep(ow,ow*.55,abs(od));
     float pan=step(.12,fract(seg*46.));
-    vec3 oc=mix(vec3(.36,.40,.52)*(.25+day*.9),vec3(.18,.2,.32),uNight);
-    oc+=step(.80,h11(floor(seg*420.)))*vec3(1.,.8,.55)*uNight*1.6*step(abs(od),ow*.4);
+    vec3 oc=mix(vec3(.80,.88,.98)*(.25+day*.75),vec3(.16,.24,.40),uNight);
+    oc+=step(.80,h11(floor(seg*420.)))*vec3(.8,.93,1.)*uNight*1.6*step(abs(od),ow*.4);
     oc+=exp(-pow((abs(od)-ow*.8)/.0007,2.))*vec3(.3,.9,1.)*(.35+uNight*1.6);
     col=mix(col,oc*(.6+.4*pan),o*smoothstep(.0,.22,y)*mix(.55,.95,uNight));
     // Cực quang
     float au=texture2D(uNoise,vec2(rd.x/(y+.25)*.22+uTime*.002,rd.z*.12)).r;
     float av=smoothstep(.52,.75,au)*smoothstep(.1,.35,y)*smoothstep(.95,.4,y)*smoothstep(.2,-.6,rd.z);
-    col+=av*mix(vec3(.05,.9,.65),vec3(.65,.2,1.),smoothstep(.2,.6,y))*uNight*.16;
+    col+=av*mix(vec3(.05,.85,.95),vec3(.18,.42,1.),smoothstep(.2,.6,y))*uNight*.2;
   }
   // Mây
   if(rd.y>.015){
@@ -112,21 +112,27 @@ void main(){
     float c=smoothstep(cov,cov+.24,d);
     float d2=cloudD(cp+uSunDir.xz*.18);
     float lit=clamp(.55+(d-d2)*4.2,0.,1.);
-    vec3 cs=mix(mix(uZen,uMid,.6)*.75,uFogA*.62,.4);
-    vec3 cl=mix(uFogB*1.15,vec3(1.)*max(uFogB.r,.2),day*.55);
+    vec3 cs=mix(mix(uZen,uMid,.7),uFogA,mix(.62,.3,uNight));
+    vec3 cl=mix(uFogB*1.05,vec3(1.12),day*.7);
     vec3 cc=mix(cs,cl,lit*(1.-uNight*.72));
     cc+=uFogB*pow(s,10.)*(1.-c*.6)*.9*(1.-uNight*.7);
     cc=mix(cc,vec3(dot(cc,vec3(.33)))*.55,uRain*.7);
     col=mix(col,cc,c*smoothstep(.015,.19,rd.y)*mix(.86,.72,uNight));
   }
-  if(rd.y<0.) col=mix(atmo,atmo*.55,smoothstep(0.,-.3,rd.y));
+  // Ba lớp núi xa, nhạt dần vào chân trời
+  if(uSimple<.5&&uLite<.5&&rd.y<.118){
+    float az=atan(rd.x,rd.z)*.15915+.5, sea=smoothstep(.16,.30,abs(az-.5)); // chừa phía biển nam
+    for(int i=2;i>=0;i--){ float f=float(i), x=az*(15.-f*3.)+f*3.7; float hh=0.,am=1.,fr=1.; for(int k=0;k<4;k++){ float id=floor(x*fr), q=fract(x*fr); float a=h11(id+f*31.+float(k)*7.), b=h11(id+1.+f*31.+float(k)*7.); float pk=.28+.44*h11(id*3.1+float(k)); hh+=am*(q<pk?mix(a*.35,.55+.45*b,q/pk):mix(.55+.45*b,b*.35,(q-pk)/(1.-pk))); am*=.36; fr*=2.7; }
+      hh=(hh*(.052+f*.020)-.012)*sea; float ed=smoothstep(.0011,-.0011,rd.y-hh); vec3 mc=mix(mix(uMid,uZen,.45),atmo,.36+f*.17); float sn=smoothstep(.052+f*.016,.074+f*.018,rd.y+(texture2D(uNoise,vec2(az*40.,rd.y*7.)).b-.5)*.018); mc=mix(mc,mix(atmo,vec3(1.05),.6)*mix(1.,.45,uNight),sn*.75); mc=mix(mc,atmo,smoothstep(.045,-.004,rd.y)*.75); col=mix(col,mc,ed*step(.0005,hh)); }
+  }
+  if(rd.y<0.) col=mix(atmo,atmo*.72,smoothstep(0.,-.3,rd.y));
   gl_FragColor=vec4(max(col,0.),1.);
 }`;
 
 export class Sky {
   constructor(scene, renderer) {
     this.scene = scene;
-    this.hour = 17.5; this.cloud = 0.35; this.rain = 0;
+    this.hour = 9.5; this.cloud = 0.35; this.rain = 0;
     this.speed = 24 / (24 * 60); // 24 phút thật = 1 ngày trong game
     const uni = {
       ...G, uZen: { value: new THREE.Color() }, uMid: { value: new THREE.Color() }, uSunCol: { value: new THREE.Color() },
@@ -201,15 +207,15 @@ export class Sky {
     this.envHour = this.hour;
     const n = G.uNight.value;
     for (const m of this.envCity) {
-      const k = m.userData.k, hue = [0.92, 0.52, 0.78, 0.08, 0.6][k % 5];
-      m.material.color.copy(G.uFogA.value).multiplyScalar(0.42);
-      if (k % 2 === 0) m.material.color.lerp(_c.setHSL(hue, 0.95, 0.55), n * 0.9).multiplyScalar(1 + n * 1.3);
+      const k = m.userData.k, hue = [0.56, 0.52, 0.6, 0.55, 0.58][k % 5];
+      m.material.color.copy(G.uFogA.value).lerp(this.uni.uMid.value, (k % 3) * 0.3).multiplyScalar(0.86);
+      if (k % 2 === 0) m.material.color.lerp(_c.setHSL(hue, 0.9, 0.62), n * 0.8).multiplyScalar(1 + n * 1.3);
       else m.material.color.multiplyScalar(1 - n * 0.6);
     }
     const old = this.envRT;
     this.envRT = this.pmrem.fromScene(this.envScene, 0.02, 0.1, 100);
     this.scene.environment = this.envRT.texture;
-    this.scene.environmentIntensity = lerp(0.72, 0.98, n);
+    this.scene.environmentIntensity = lerp(0.5, 0.7, n);
     old?.dispose();
   }
 
@@ -218,7 +224,7 @@ export class Sky {
     this.apply(false);
     // Bản đồ bóng bám theo người chơi, khoá theo texel để không rung
     const alt = Math.max(0, camera.position.y);
-    const ext = alt < 40 ? 115 : alt < 120 ? 210 : 380;
+    const ext = alt < 40 ? 115 : alt < 120 ? 240 : 620;
     const sc = this.sun.shadow.camera;
     if (ext !== this.shadowExtent) { this.shadowExtent = ext; sc.left = sc.bottom = -ext; sc.right = sc.top = ext; sc.updateProjectionMatrix(); this.sun.shadow.normalBias = ext * 0.0028; }
     const L = G.uSunDir.value, tx = (ext * 2) / this.sun.shadow.mapSize.x;

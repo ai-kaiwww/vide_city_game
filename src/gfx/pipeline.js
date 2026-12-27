@@ -10,7 +10,7 @@ const mat = (frag, uniforms, defines = {}) => new THREE.ShaderMaterial({ vertexS
 export const QUALITY = {
   low: { name: 'Thấp', pr: 0.8, msaa: 0, shadow: 1024, refl: 0, ao: false, rays: false, lights: 2, detail: 0, peds: 10, cars: 34, air: 260, bloom: 5 },
   medium: { name: 'Vừa', pr: 1, msaa: 0, shadow: 1536, refl: 0.35, ao: false, rays: true, lights: 3, detail: 1, peds: 16, cars: 48, air: 420, bloom: 6 },
-  high: { name: 'Cao', pr: 1.25, msaa: 2, shadow: 2048, refl: 0.5, ao: true, rays: true, lights: 5, detail: 1, peds: 30, cars: 64, air: 620, bloom: 6 },
+  high: { name: 'Cao', pr: 1.25, msaa: 2, shadow: 2048, refl: 0.42, ao: true, rays: true, lights: 5, detail: 1, peds: 30, cars: 64, air: 620, bloom: 6 },
   ultra: { name: 'Siêu đẹp', pr: 2, msaa: 4, shadow: 4096, refl: 0.6, ao: true, rays: true, lights: 6, detail: 1, peds: 40, cars: 80, air: 800, bloom: 6 },
 };
 
@@ -21,9 +21,9 @@ export class Pipeline {
     this.reflCam = new THREE.PerspectiveCamera(); this.reflCam.layers.set(1);
     this.reflSkip = 0; this.w = this.h = 1;
 
-    this.mPre = mat(`uniform sampler2D t; uniform vec2 px; void main(){ vec3 s=vec3(0.); float w=0.;
+    this.mPre = mat(`uniform sampler2D t; uniform vec2 px; uniform float th; void main(){ vec3 s=vec3(0.); float w=0.;
       for(int i=-1;i<=1;i+=2)for(int j=-1;j<=1;j+=2){ vec3 c=min(texture2D(t,vUv+vec2(i,j)*px).rgb,vec3(40.)); float k=1./(1.+max(c.r,max(c.g,c.b))); s+=c*k; w+=k; }
-      s/=w; float b=max(s.r,max(s.g,s.b)); float q=clamp(b-.72,0.,.6); q=q*q/2.4; s*=max(q,b-1.02)/max(b,1e-4); gl_FragColor=vec4(max(s,0.),1.); }`, { t: { value: null }, px: { value: new THREE.Vector2() } });
+      s/=w; float b=max(s.r,max(s.g,s.b)); float q=clamp(b-th,0.,.6); q=q*q/2.4; s*=max(q,b-th-.3)/max(b,1e-4); gl_FragColor=vec4(max(s,0.),1.); }`, { t: { value: null }, px: { value: new THREE.Vector2() }, th: { value: 0.72 } });
     this.mDown = mat(`uniform sampler2D t; uniform vec2 px; vec3 S(float x,float y){return texture2D(t,vUv+vec2(x,y)*px).rgb;} void main(){
       vec3 c=S(0.,0.)*.125+(S(-2.,-2.)+S(2.,-2.)+S(-2.,2.)+S(2.,2.))*.03125+(S(-2.,0.)+S(2.,0.)+S(0.,2.)+S(0.,-2.))*.0625+(S(-1.,-1.)+S(1.,-1.)+S(-1.,1.)+S(1.,1.))*.125; gl_FragColor=vec4(c,1.); }`, { t: { value: null }, px: { value: new THREE.Vector2() } });
     this.mUp = mat(`uniform sampler2D t; uniform vec2 px; uniform float k; vec3 S(float x,float y){return texture2D(t,vUv+vec2(x,y)*px).rgb;} void main(){
@@ -62,16 +62,16 @@ export class Pipeline {
         // Loé ống kính anamorphic theo mặt trời
         if(flare>.001){ vec2 a=vec2(res.x/res.y,1.); vec2 d=(u-sun)*a; vec3 f=vec3(0.);
           f+=sunCol*exp(-abs(d.y)*90.)*exp(-abs(d.x)*1.9)*.32;
-          for(int i=1;i<5;i++){ float k=float(i)*.42-.2; vec2 g=(u-mix(sun,vec2(.5),k*1.6))*a; float R=.03+.03*float(i); f+=mix(vec3(1.,.4,.7),vec3(.3,.8,1.),float(i)/4.)*smoothstep(R,R*.8,length(g))*.035; }
+          for(int i=1;i<5;i++){ float k=float(i)*.42-.2; vec2 g=(u-mix(sun,vec2(.5),k*1.6))*a; float R=.03+.03*float(i); f+=mix(vec3(.6,.8,1.),vec3(.3,.8,1.),float(i)/4.)*smoothstep(R,R*.8,length(g))*.035; }
           col+=f*flare; }
         col*=exposure*1.06;
         col=aces(col);
-        // Grading: bóng ngả tím-lam, vùng sáng ngả hồng cam
+        // Grading: bóng ngả xanh, vùng sáng giữ trắng tinh
         float l=dot(col,vec3(.2126,.7152,.0722));
-        col=mix(vec3(l),col,1.16-gray*1.1);
-        col+=mix(vec3(-.004,.0,.018),vec3(.016,.003,-.010),smoothstep(0.,.75,l))*(1.-gray);
-        col=mix(col,col*col*(3.-2.*col),.22);
-        col*=1.-smoothstep(.12,.62,r2)*.42;
+        col=mix(vec3(l),col,1.2-gray*1.1);
+        col+=mix(vec3(-.006,.001,.014),vec3(-.004,.002,.008),smoothstep(0.,.75,l))*(1.-gray);
+        col=mix(col,col*col*(3.-2.*col),.42);
+        col*=1.-smoothstep(.16,.66,r2)*.26;
         col=mix(col,vec3(.85,.03,.12)*(.3+l),hurt*smoothstep(.06,.42,r2));
         col*=1.-fade;
         col=pow(max(col,0.),vec3(1./2.2));
@@ -131,20 +131,23 @@ export class Pipeline {
     _q.set((Math.sign(_cp.x) + e[8]) / e[0], (Math.sign(_cp.y) + e[9]) / e[5], -1, (1 + e[10]) / e[14]);
     _cp.multiplyScalar(2 / _cp.dot(_q)); e[2] = _cp.x; e[6] = _cp.y; e[10] = _cp.z + 1; e[14] = _cp.w;
     const sm = this.r.shadowMap; const au = sm.autoUpdate; sm.autoUpdate = false;
-    const tex = G.uRefl.value, dt = G.uDetail.value; G.uRefl.value = this.black; G.uDetail.value = 0;
+    const tex = G.uRefl.value, dt = G.uDetail.value; G.uRefl.value = this.black; G.uDetail.value = 0; G.uLite.value = 1;
     this.r.setRenderTarget(this.refl); this.r.clear(); this.r.render(this.scene, v);
-    G.uRefl.value = tex; G.uDetail.value = dt; sm.autoUpdate = au;
+    G.uRefl.value = tex; G.uDetail.value = dt; G.uLite.value = 0; sm.autoUpdate = au;
   }
 
   render() {
     const { r, scene, camera, q, fx } = this;
     camera.updateMatrixWorld();
     G.uDetail.value = q.detail;
-    if (this.refl) this.renderReflection();
+    // Bay cao thì gương và bóng đổ thay phiên nhau, mỗi thứ vẽ lại cách một khung hình: mắt không nhận ra mà nhẹ hẳn
+    const odd = (this.tick = (this.tick || 0) + 1) & 1, alt = camera.position.y, jump = this.lastP.distanceToSquared(camera.position) > 900; this.lastP.copy(camera.position);
+    if (this.refl && (alt < 12 || odd || jump)) this.renderReflection();
+    r.shadowMap.autoUpdate = alt < 60 || !odd || jump;
     r.setRenderTarget(this.rtScene); r.clear(); r.render(scene, camera);
     const tex = this.rtScene.texture, dep = this.rtScene.depthTexture;
 
-    this.mPre.uniforms.t.value = tex; this.mPre.uniforms.px.value.set(1 / this.w, 1 / this.h); this.pass(this.mPre, this.mips[0]);
+    this.mPre.uniforms.th.value = 1.5 - 0.76 * G.uNight.value; this.mPre.uniforms.t.value = tex; this.mPre.uniforms.px.value.set(1 / this.w, 1 / this.h); this.pass(this.mPre, this.mips[0]);
     for (let i = 1; i < this.mips.length; i++) { const s = this.mips[i - 1]; this.mDown.uniforms.t.value = s.texture; this.mDown.uniforms.px.value.set(1 / s.width, 1 / s.height); this.pass(this.mDown, this.mips[i]); }
     const ac = r.autoClear; r.autoClear = false;
     for (let i = this.mips.length - 1; i > 0; i--) { const s = this.mips[i]; this.mUp.uniforms.t.value = s.texture; this.mUp.uniforms.px.value.set(1 / s.width, 1 / s.height); this.mUp.uniforms.k.value = 0.92; this.pass(this.mUp, this.mips[i - 1]); }
@@ -172,6 +175,6 @@ export class Pipeline {
     this.pass(this.mFinal, this.ldr);
     this.mFXAA.uniforms.t.value = this.ldr.texture; this.mFXAA.uniforms.px.value.set(1 / this.w, 1 / this.h); this.pass(this.mFXAA, null);
   }
-  flareVis = 0;
+  flareVis = 0; lastP = new THREE.Vector3(1e6, 0, 0);
 }
 const _d = new THREE.Vector3(), _t = new THREE.Vector3(), _n = new THREE.Vector3(), _o = new THREE.Vector3(), _pl = new THREE.Plane(), _cp = new THREE.Vector4(), _q = new THREE.Vector4();

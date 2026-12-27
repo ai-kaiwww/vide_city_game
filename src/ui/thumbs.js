@@ -3,7 +3,7 @@ import { vehicleGeometry, vehicleMaterial, makeGT } from '../entities/vehicleMod
 let rt, sc, cam; const W = 384, H = 200;
 /** Vẽ ảnh xe cho showroom ngay bằng renderer của game. */
 export function thumbs(r, main, list, color) {
-  if (!rt) { rt = new THREE.WebGLRenderTarget(W, H, { samples: 4 }); rt.texture.colorSpace = THREE.SRGBColorSpace; sc = new THREE.Scene(); const k = new THREE.DirectionalLight(0xffe0c8, 3.2); k.position.set(4, 7, 5); const b = new THREE.DirectionalLight(0xff4aa8, 3); b.position.set(-5, 3, -4); sc.add(k, b, new THREE.HemisphereLight(0x9ab4ff, 0x50204a, 1.5)); cam = new THREE.PerspectiveCamera(26, W / H, 0.1, 100); }
+  if (!rt) { rt = new THREE.WebGLRenderTarget(W, H, { samples: 4 }); rt.texture.colorSpace = THREE.SRGBColorSpace; sc = new THREE.Scene(); const k = new THREE.DirectionalLight(0xfff6ea, 3.2); k.position.set(4, 7, 5); const b = new THREE.DirectionalLight(0x8ad0ff, 2.6); b.position.set(-5, 3, -4); sc.add(k, b, new THREE.HemisphereLight(0xd4eaff, 0x8ab0d8, 1.6)); cam = new THREE.PerspectiveCamera(26, W / H, 0.1, 100); }
   sc.environment = main.environment; sc.environmentIntensity = 0.9; const px = new Uint8Array(W * H * 4);
   for (const c of list) {
     const t = c.dataset.car; let m; if (t === 'gt') m = makeGT(color); else { m = new THREE.InstancedMesh(vehicleGeometry(t), vehicleMaterial(), 1); m.setMatrixAt(0, new THREE.Matrix4()); m.setColorAt(0, new THREE.Color(color)); m.frustumCulled = false; } m.rotation.y = 0.75; sc.add(m); m.updateMatrixWorld(true);

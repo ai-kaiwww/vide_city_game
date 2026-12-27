@@ -7,11 +7,11 @@ class Arr {
   out() { return this.a.slice(0, this.n); }
 }
 export class SolidBuilder {
-  constructor() { this.p = new Arr(Float32Array, 12288); this.nn = new Arr(Int8Array, 16384); this.f = new Arr(Float32Array, 16384); this.c = new Arr(Uint8Array, 16384); this.i = new Arr(Uint32Array, 16384); this.count = 0; this.col = [200, 200, 200]; this.seed = 0; this.style = 0; }
+  constructor() { this.p = new Arr(Float32Array, 12288); this.nn = new Arr(Int8Array, 16384); this.f = new Arr(Float32Array, 16384); this.c = new Arr(Uint8Array, 16384); this.i = new Arr(Uint32Array, 16384); this.count = 0; this.col = [200, 200, 200]; this.seed = 0; this.style = 0; this.H = 0; }
   /** màu tuyến tính 0..1 */
   color(hex) { const c = _c.setHex(hex); this.col = [Math.round(c.r * 255), Math.round(c.g * 255), Math.round(c.b * 255)]; return this; }
   set(style, seed) { this.style = style; if (seed !== undefined) this.seed = seed; return this; }
-  v(x, y, z, nx, ny, nz, u = 0, w = 0) { this.p.push(x, y, z); this.nn.push(nx * 127, ny * 127, nz * 127, 0); this.f.push(u, w, this.seed, this.style); this.c.push(this.col[0], this.col[1], this.col[2], 255); return this.count++; }
+  v(x, y, z, nx, ny, nz, u = 0, w = 0) { this.p.push(x, y, z); this.nn.push(nx * 127, ny * 127, nz * 127, 0); this.f.push(u, w, this.seed, this.style + Math.min(0.98, this.H / 1024)); this.c.push(this.col[0], this.col[1], this.col[2], 255); return this.count++; }
   quad(a, b, c, d) { this.i.push(a, b, c, a, c, d); }
   /** Thân lăng trụ từ đa giác đáy → đa giác đỉnh. Cửa sổ tính theo số ô nguyên trên mỗi cạnh. */
   wall(P0, P1, y0, y1, { smooth = false, cell = 3.3, floor = 3.6, v0 = 0, uTot = 0, close = true } = {}) {
@@ -30,9 +30,15 @@ export class SolidBuilder {
   }
   cap(P, y, up = 1) {
     let cx = 0, cz = 0; for (const p of P) { cx += p[0]; cz += p[1]; } cx /= P.length; cz /= P.length;
-    const st = this.style; this.style = 0; const c = this.v(cx, y, cz, 0, up, 0); const k0 = this.count; for (const p of P) this.v(p[0], y, p[1], 0, up, 0);
+    const st = this.style, R = Math.hypot(P[0][0] - cx, P[0][1] - cz); this.style = up > 0 && st > 0 ? 8 : 0;
+    if (this.style && R > 6) { // gờ mái nổi quanh mép
+      const k = 1 - 1.1 / R, q = scale2(P, cx, cz, k), n = P.length, h = 1.1; this.style = 0; this.wall(P, P, y, y + h); this.wall([...q].reverse(), [...q].reverse(), y, y + h);
+      const b = this.count; for (let i = 0; i < n; i++) { this.v(P[i][0], y + h, P[i][1], 0, 1, 0); this.v(q[i][0], y + h, q[i][1], 0, 1, 0); } for (let i = 0; i < n; i++) { const a = b + i * 2, c = b + ((i + 1) % n) * 2; this.quad(a, a + 1, c + 1, c); } this.style = 8;
+    } const c = this.v(cx, y, cz, 0, up, 0); const k0 = this.count; for (const p of P) this.v(p[0], y, p[1], 0, up, 0);
     for (let k = 0; k < P.length; k++) { const a = k0 + k, b = k0 + ((k + 1) % P.length); up > 0 ? this.i.push(c, b, a) : this.i.push(c, a, b); } this.style = st;
   }
+  /** Mặt vành khăn nằm ngang giữa đa giác ngoài P và trong Q (cùng số đỉnh). */
+  annulus(P, Q, y, up = 1, style = 0) { const st = this.style; this.style = style; const b = this.count, n = P.length; for (let i = 0; i < n; i++) { this.v(P[i][0], y, P[i][1], 0, up, 0); this.v(Q[i][0], y, Q[i][1], 0, up, 0); } for (let i = 0; i < n; i++) { const a = b + i * 2, c = b + ((i + 1) % n) * 2; up > 0 ? this.quad(a, a + 1, c + 1, c) : this.quad(a, c, c + 1, a + 1); } this.style = st; }
   prism(P, y0, y1, o = {}) { const T = o.top || P; const v = this.wall(P, T, y0, y1, o); if (o.cap !== false) this.cap(T, y1); if (o.under) this.cap(P, y0, -1); return v; }
   box(x, y, z, w, h, d, o = {}) { return this.prism(rect(x, z, w, d), y, y + h, o); }
   geometry() {
