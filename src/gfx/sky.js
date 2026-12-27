@@ -135,7 +135,7 @@ export class Sky {
     this.hour = 9.5; this.cloud = 0.35; this.rain = 0;
     this.speed = 24 / (24 * 60); // 24 phút thật = 1 ngày trong game
     const uni = {
-      ...G, uZen: { value: new THREE.Color() }, uMid: { value: new THREE.Color() }, uSunCol: { value: new THREE.Color() },
+      ...G, uZen: G.uZenC, uMid: G.uMidC, uSunCol: { value: new THREE.Color() },
       uSunReal: { value: new THREE.Vector3() }, uStars: { value: 0 }, uCloud: { value: 0.3 }, uSimple: { value: 0 }, uRain: { value: 0 },
     };
     this.uni = uni;
@@ -195,12 +195,13 @@ export class Sky {
     let si = f('sunI') * (1 - rn * 0.75);
     // hạ ánh sáng về 0 đúng lúc đổi mặt trời ↔ mặt trăng để bóng không nhảy
     si *= Math.min(1, Math.abs(h - 5.6) / 0.35, Math.abs(h - 19.0) / 0.35);
-    this.sun.intensity = si;
+    this.sun.intensity = si; G.uSunLit.value.copy(this.sun.color).multiplyScalar(si); G.uBounce.value.copy(G.uSunLit.value).multiplyScalar(0.34).multiply(_w);
     c('hs', this.hemi.color); c('hg', this.hemi.groundColor); this.hemi.intensity = f('hi') * 1.25;
     this.exposure = f('exp');
     this.uni.uStars.value = clamp((f('night') - 0.45) * 1.9) * (1 - rn); this.uni.uCloud.value = clamp(this.cloud + rn * 0.7); this.uni.uRain.value = rn;
     let dh = Math.abs(h - this.envHour); dh = Math.min(dh, 24 - dh);
     if (force || dh > 0.22) this.updateEnv();
+    this.light?.update(force);
   }
 
   updateEnv() {
@@ -224,7 +225,7 @@ export class Sky {
     this.apply(false);
     // Bản đồ bóng bám theo người chơi, khoá theo texel để không rung
     const alt = Math.max(0, camera.position.y);
-    const ext = alt < 40 ? 115 : alt < 120 ? 240 : 620;
+    const ext = alt < 40 ? 95 : 230; // ngoài vùng này bóng lấy từ bản đồ bóng của cả thành phố
     const sc = this.sun.shadow.camera;
     if (ext !== this.shadowExtent) { this.shadowExtent = ext; sc.left = sc.bottom = -ext; sc.right = sc.top = ext; sc.updateProjectionMatrix(); this.sun.shadow.normalBias = ext * 0.0028; }
     const L = G.uSunDir.value, tx = (ext * 2) / this.sun.shadow.mapSize.x;
@@ -236,4 +237,4 @@ export class Sky {
     this.sun.target.position.copy(_p); this.sun.position.copy(_p).addScaledVector(L, 750);
   }
 }
-const _c = new THREE.Color(), _p = new THREE.Vector3(), _f = new THREE.Vector3(), _r = new THREE.Vector3(), _u = new THREE.Vector3();
+const _w = new THREE.Color(1, 0.965, 0.92), _c = new THREE.Color(), _p = new THREE.Vector3(), _f = new THREE.Vector3(), _r = new THREE.Vector3(), _u = new THREE.Vector3();

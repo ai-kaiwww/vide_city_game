@@ -67,7 +67,7 @@ export class City {
     if (type === 'lagoon') {
       const w = WALK, q = h - w; g.quad(cx - h, cz - h, cx + h, cz - q, SIDE_Y, 3); g.quad(cx - h, cz + q, cx + h, cz + h, SIDE_Y, 3); g.quad(cx - h, cz - q, cx - q, cz + q, SIDE_Y, 3); g.quad(cx + q, cz - q, cx + h, cz + q, SIDE_Y, 3);
       S.color(0xdce8f4); for (const [x, z, a, b] of [[cx, cz - q + 0.2, 2 * q, 0.6], [cx, cz + q - 0.2, 2 * q, 0.6], [cx - q + 0.2, cz, 0.6, 2 * q], [cx + q - 0.2, cz, 0.6, 2 * q]]) S.box(x, -6, z, a, 6.7, b); this.E.loop(rect(cx, cz, 2 * q, 2 * q), 0.75, 0.1, NC.cyan);
-      for (let k = 0; k < 8; k++) { const a = k * TAU / 8; this.trees.push([cx + Math.cos(a) * 43.6 * (Math.abs(Math.cos(a)) > 0.8 ? 1 : 0.98), SIDE_Y, cz + Math.sign(Math.sin(a) || 1) * 43.6, r.range(0.8, 1.1), 2]); }
+      for (let k = 0; k < 8; k++) r(); // hàng cây ven kênh do street.js trồng; giữ nguyên chuỗi số ngẫu nhiên
       this.pod(cx + r.range(-14, 14), WATER_Y, cz + r.range(-14, 14), r.range(9, 13), r.range(16, 34), r); return;
     }
     const kind = type === 'park' ? 1 : type === 'plaza' || type === 'spire' ? 4 : 3;
@@ -87,9 +87,18 @@ export class City {
 
   /** Sảnh + cửa hàng tầng trệt với biển hiệu. */
   shopBase(P, x, z, w, d, seed, signs = true) {
-    const S = this.S, r = this.r; S.set(7, seed); const y = SIDE_Y; S.wall(P, P, y, y + 4.4, { cell: 4.2, floor: 4.4 }); S.set(0).color(0xe8f0f8); const Q = scale2(P, x, z, 1 + 1.6 / w, 1 + 1.6 / d); S.prism(Q, y + 4.4, y + 5, { under: true }); this.E.loop(Q, y + 4.42, 0.12, this.neon());
+    const S = this.S, r = this.r; S.set(7, seed); const y = SIDE_Y; S.wall(P, P, y, y + 4.4, { cell: 4.2, floor: 4.4 }); S.set(0).color(0xe8f0f8); const Q = scale2(P, x, z, 1 + 2.4 / w, 1 + 2.4 / d); S.prism(Q, y + 4.4, y + 5, { under: true }); this.E.loop(Q, y + 4.42, 0.12, this.neon()); this.lobby(P, Q, x, z, w, d, y, signs);
     if (signs) for (const [nx, nz, L, off] of [[0, 1, w, d / 2], [0, -1, w, d / 2], [1, 0, d, w / 2], [-1, 0, d, w / 2]]) { let t = -L / 2 + 5; while (t < L / 2 - 4) { if (r.chance(0.62)) { const sw = r.range(6, 9), sx = x + nx * (off + 0.95) + nz * t, sz = z + nz * (off + 0.95) + nx * t; this.B.quad(sx, y + 5.95, sz, nx, nz, sw, sw / 4, signUV.h(r.int(0, 31)), r()); } t += r.range(9, 14); } }
     return y + 5;
+  }
+  /** Hàng cột mảnh đỡ mái, đèn hắt dưới mái và hai cửa sảnh nhô ra vỉa hè. */
+  lobby(P, Q, x, z, w, d, y, signs) {
+    const S = this.S, n = P.length; let s = 4.2; S.set(0).color(0xf6f9fc);
+    for (let k = 0; k < n; k++) { const a = Q[k], b = Q[(k + 1) % n], L = Math.hypot(b[0] - a[0], b[1] - a[1]); for (; s < L; s += 8.4) { const t = s / L, px = a[0] + (b[0] - a[0]) * t, pz = a[1] + (b[1] - a[1]) * t, l = Math.hypot(px - x, pz - z) || 1, X = px - (px - x) / l * 0.42, Z = pz - (pz - z) / l * 0.42; S.wall(ngon(X, Z, 0.2, 6), ngon(X, Z, 0.2, 6), y, y + 4.4, { smooth: true, uTot: 6 }); } s -= L; }
+    this.E.loop(scale2(P, x, z, 1 + 0.5 / w, 1 + 0.5 / d), y + 4.3, 0.14, NC.white);
+    if (!signs || w < 20) return; const X = w > d;
+    for (const q of [-1, 1]) { const nx = X ? 0 : q, nz = X ? q : 0, o = (X ? d : w) / 2 + 1.5, px = x + nx * o, pz = z + nz * o, W = 7.4, D = 3; S.set(0).color(0xfafcfe); S.prism(rect(px, pz, X ? W : D, X ? D : W), y + 3.75, y + 4.1, { under: true }); const R = rect(px, pz, X ? W : D, X ? D : W); this.E.loop(R, y + 3.92, 0.1, NC.white);
+      for (const t of [-1, 1]) { const cx = px + nx * 1.2 + (X ? t * 3.3 : 0), cz = pz + nz * 1.2 + (X ? 0 : t * 3.3); S.wall(ngon(cx, cz, 0.16, 8), ngon(cx, cz, 0.16, 8), y, y + 3.75, { smooth: true, uTot: 8 }); this.E.bar([cx - nx * 2.3, y, cz - nz * 2.3], [cx - nx * 2.3, y + 3.7, cz - nz * 2.3], 0.12, NC.cyan); } }
   }
   roof(x, z, w, d, y, r) {
     const S = this.S; S.set(0).color(0xc6d4e2); for (let k = 0; k < r.int(2, 5); k++) { const a = r.range(2, 5), hh = r.range(1.2, 3.4); S.box(x + r.range(-w, w) * 0.32, y, z + r.range(-d, d) * 0.32, a, hh, a * r.range(0.6, 1.4)); }
@@ -194,7 +203,7 @@ export class City {
   }
   decoCell(x, z, r, i, j) {
     const front = j === 14; for (const a of [-1, 1]) { const w = r.range(34, 39), d = 58, X = x + a * 21.5, Z = z + 6, H = r.range(front ? 24 : 40, front ? 56 : 100), seed = r() * 97, col = r.pick(PAL.deco), P = roundRect(X, Z, w, d, 9, 5), nc = r.pick([NC.pink, NC.cyan, NC.white, NC.mint]); this.S.H = H + 11; let y = this.shopBase(P, X, Z, w, d, seed); this.S.set(6, seed).color(col); let v = this.S.prism(P, y, H, { v0: 2 }); this.col.box(X, Z, w, d, 0, H); for (let q = y + 7.2; q < H; q += 7.2) this.E.loop(scale2(P, X, Z, 1.012), q, 0.16, nc); const Q = roundRect(X, Z, w * 0.66, d * 0.7, 6, 4); this.S.set(6, seed).color(col); this.S.prism(Q, H, H + 11, { v0: v }); this.col.box(X, Z, w * 0.66, d * 0.7, H, H + 11); this.E.loop(Q, H + 11, 0.3, nc); const fz = Z + d / 2 + 0.6; this.S.color(col).set(0); this.S.prism(rect(X, fz - 1, 1.6, 4), y, H + 17, {}); this.B.quad(X + 0.95, H - 4, fz + 0.4, 1, 0, 3.6, 14.4, signUV.v(r.int(0, 15)), r() * 0.9); this.B.quad(X - 0.95, H - 4, fz + 0.4, -1, 0, 3.6, 14.4, signUV.v(r.int(0, 15)), r() * 0.9); this.B.quad(X, H + 5.5, Z + d * 0.35 + 0.4, 0, 1, 16, 4, signUV.h(r.pick([9, 1, 26, 27])), 0.2); this.emitters.push([X, 8, fz + 4, nc, 2]); }
-    for (let k = -4; k <= 4; k++) this.trees.push([x + k * 10, SIDE_Y, z + 43, r.range(0.9, 1.25), 0]);
+    for (let k = -4; k <= 4; k++) { const s = r.range(0.9, 1.25); if (k % 4) this.trees.push([x + k * 10, SIDE_Y, z + 44.8, s, 0]); }
   }
   oldCell(x, z, r) {
     // nhà ống hai dãy quay lưng, hẻm chợ ở giữa

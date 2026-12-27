@@ -23,6 +23,8 @@ Thư mục `dist/` là trang tĩnh, đưa lên máy chủ nào cũng được. V
 - Cảnh sát Thiết Ưng 5 sao: mất dấu thì họ lùng quanh chỗ cuối cùng nhìn thấy bạn.
 - Cửa hàng vũ khí, quán ăn, tiệm sơn xe, showroom, 4 đài radio.
 - Ngày đêm, mưa, đường ướt phản chiếu, bóng đổ, tia nắng.
+- Kính nhà soi mây trời và nhà đối diện, bóng nắng phủ cả thành phố, nắng dội từ tường trắng. Biển có sóng vỗ bờ và bọt.
+- Vỉa hè có hàng cây, bồn hoa, quán cà phê, bảng hologram, đài phun nước.
 - Tự lưu tiến độ trong trình duyệt.
 
 ## Phím điều khiển

@@ -7,6 +7,7 @@ import { G } from './gfx/globals.js';
 import { Sky } from './gfx/sky.js';
 import { Pipeline, QUALITY } from './gfx/pipeline.js';
 import { City } from './world/city.js';
+import { CityLight } from './gfx/citylight.js';
 import { Colliders } from './world/colliders.js';
 import { Props } from './world/props.js';
 import { Traffic } from './world/traffic.js';
@@ -36,6 +37,7 @@ class App {
     load.set(0.03, 'Đang tải mô hình…'); const VN = 'PHỞ BÁNH MÌ ĐẠI LỘ Neon'; await Promise.all([document.fonts.load('700 64px "Chakra Petch"', VN), document.fonts.load('600 16px "Chakra Petch"', VN), document.fonts.load('500 16px "Be Vietnam Pro"', VN)]);
     const models = loadModels((f) => load.set(0.03 + f * 0.12)); const sky = (this.sky = new Sky(scene, r)); sky.hour = 9.6; const col = new Colliders(), city = new City(scene, col);
     load.set(0.15, 'Đang xây thành phố năm 3000…'); let t = performance.now(); for (const p of city.build()) if (performance.now() - t > 40) { load.set(0.15 + (p || 0) * 0.4); await breathe(); t = performance.now(); }
+    this.light = new CityLight(r, col); sky.light = this.light;
     const M = await models; setCarModels(M.car_hi.scene, M.car_lo.scene); initRigs(M); load.set(0.58, 'Đang thả xe bay lên trời…'); await breathe();
     const props = new Props(scene, city), traffic = new Traffic(scene, QUALITY.high), decor = new Decor(scene, city, M); await breathe();
     this.city = city; const pipe = (this.pipe = new Pipeline(r, scene, camera)); this.input = new Input(canvas); this.hud = new Hud(ui); this.audio = new Audio3000();

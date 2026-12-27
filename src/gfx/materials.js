@@ -10,9 +10,27 @@ export function buildingMaterial() {
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n vFac=aFac; vWP=position; vWN=normal;`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', /* glsl */ `#include <common>
       varying vec4 vFac; varying vec3 vWP; varying vec3 vWN;
-      float bRough, bMetal; vec3 bEmis;
+      float bRough, bMetal, bWin, bPane; vec3 bEmis; vec2 bTilt;
 `)
       .replace('#include <fog_pars_fragment>', /* glsl */ `#include <fog_pars_fragment>
+      // Phản chiếu trong kính: dò tia trên bản đồ độ cao thành phố, trúng nhà thì tô mặt tiền, trượt thì lấy trời mây
+      vec3 skyMirror(vec3 R){
+        float y=max(R.y,0.); vec3 c=mix(atmoColor(R),uMidC,smoothstep(0.,.26,y)); c=mix(c,mix(uMidC,uZenC,mix(.42,1.,uNight)),smoothstep(.14,.9,y)); vec2 q=R.xz/(y+.16);
+        float n=texture2D(uNoise,q*.055+uTime*.0006).r*.62+texture2D(uNoise,q*.17).g*.38; float k=smoothstep(.47,.66,n)*smoothstep(.02,.2,y); vec3 cl=mix(vec3(1.10),uFogA*.55+.05,uNight);
+        return mix(c,cl,k*.85)+uSunLit*.6*pow(max(dot(R,uSunDir),0.),420.);
+      }
+      vec3 mirrorCity(vec3 o, vec3 R){
+        vec3 sky=skyMirror(R); float t=9.,pt=0.; vec3 q=o; float H=0.; bool hit=false;
+        for(int i=0;i<11;i++){ q=o+R*t; if(q.y<0.){ hit=true; H=0.; break; } if(q.y>900.) break; H=textureLod(uCity,cityUV(q.xz),i<4?0.:1.).r; if(q.y<H-1.){ hit=true; break; } pt=t; t*=1.42; }
+        if(!hit) return sky;
+        for(int i=0;i<4;i++){ float m=(pt+t)*.5; q=o+R*m; float h=textureLod(uCity,cityUV(q.xz),0.).r; if(q.y<max(h-1.,0.)){ t=m; H=h; } else pt=m; }
+        q=o+R*t; float sun=citySun(q-R*5.,vec3(0.)); vec3 c;
+        if(H<2.||q.y<.6){ c=vec3(.20,.24,.30)*(uSunLit*.24*sun+uMidC*.55+.02); }
+        else { vec2 Rh=normalize(R.xz); float nl=max(-dot(Rh,normalize(uSunDir.xz))*length(uSunDir.xz),0.); float cell=h21(floor(q.xz/46.)); float g=clamp(q.y/max(H,1.),0.,1.); vec3 wall=mix(vec3(.42,.68,.96),vec3(.95,.97,1.),mix(.35,1.,cell>.35?g:1.-g));
+          float fl=fract(q.y/3.6), wd=fract((q.x+q.z)/3.3), fd=exp(-t*.006); float w=mix(.5,step(.3,fl)*step(.16,wd),fd); vec3 gl=mix(vec3(.10,.28,.52),sky*.7,.5); c=mix(wall*(uSunLit*.30*sun*(nl+.12)+uMidC*.5+uBounce*.35+.015),gl,w*.62);
+          c+=mix(vec3(1.,.82,.6),vec3(.6,.84,1.),cell)*uNight*step(.62,h21(floor(vec2(q.y/3.6,(q.x+q.z)/3.3))))*.5*w; }
+        return applyAtmo(c,R*t*1.2);
+      }
       // Giả lập nội thất: bắn tia vào một căn phòng hộp sau ô cửa
       vec3 room(vec2 f, vec3 d, vec3 dim, vec3 h, vec3 tone){
         vec3 p=vec3(f*dim.xy,0.);
@@ -41,7 +59,7 @@ export function buildingMaterial() {
         return c;
       }`)
       .replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
-      bRough=.72; bMetal=.0; bEmis=vec3(0.);
+      bRough=.72; bMetal=.0; bEmis=vec3(0.); bWin=0.; bPane=0.; bTilt=vec2(0.);
       vec3 nW=normalize(vWN); float seed=vFac.z, sw=vFac.w+.0004; int sty=int(floor(sw)); float Hb=fract(sw)*1024.; vec3 base=diffuseColor.rgb;
       float far=length(cameraPosition-vWP);
       float hs=h11(seed*17.3), hs2=h11(seed*31.7+2.);
@@ -111,7 +129,7 @@ export function buildingMaterial() {
         if(sty==2){ float ed=smoothstep(.05,.0,abs(f.y-.27))*(1.-blur); wc*=1.-ed*.25; }
         // kính xanh: đáy sâu, ngọn sáng, mỗi ô lệch nhẹ để có chiều sâu ở mọi khoảng cách
         float pane=mix(r0.y,r1.y,lf)-.5;
-        vec3 gl=mix(vec3(.10,.27,.50),mix(vec3(.15,.40,.72),vec3(.13,.45,.66),hs),smoothstep(0.,1.,ht))*(1.+pane*.75);
+        vec3 gl=mix(vec3(.15,.32,.52),mix(vec3(.22,.47,.76),vec3(.20,.52,.72),hs),smoothstep(0.,1.,ht))*(1.+pane*.62);
         diffuseColor.rgb=mix(wc,gl,win);
         float gv=(h21(id+seed)-.5)*(1.-blur);
         if(sty!=7&&blur<1.){ float nr=1.-blur; vec2 wf=(f-mr)/(1.-2.*mr); float rec=smoothstep(.16,.0,1.-wf.y)*.6+smoothstep(.07,.0,wf.x)*.4; diffuseColor.rgb*=1.-clamp(rec,0.,.85)*win*nr;
@@ -121,8 +139,8 @@ export function buildingMaterial() {
           float jn=max(smoothstep(.012+fw.x,.0,min(f.x,1.-f.x)),smoothstep(.014+fw.y,.0,min(f.y,1.-f.y)))*(1.-win); diffuseColor.rgb*=1.-jn*nr*.38;
           float streak=texture2D(uNoise,vec2(c.x*.13+seed,c.y*.012)).b; diffuseColor.rgb*=1.-(1.-win)*nr*.10*smoothstep(.45,.75,streak); }
         bRough=mix(bRough,wr+.05*gv,win); bMetal=mix(bMetal,sty==6||sty==4?.4:.62,win);
-        diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.26,.52,.86),vec3(.40,.68,.95),ht)*(1.+gv*.3+pane*.45),win*(sty==6||sty==4?.35:.5));
-        bEmis+=em*gE*win;
+        diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.54,.70,.88),vec3(.66,.82,.98),ht)*(1.+gv*.3+pane*.45),win*(sty==6||sty==4?.35:.5));
+        bEmis+=em*gE*win; bWin=win*(1.-step(6.5,float(sty))*.55); bPane=pane; bTilt=(h23(id+seed*7.).xy-.5)*(1.-blur);
         // vành sáng ở các tầng kỹ thuật + dải sáng dọc chạy trên một số toà
         bEmis+=mix(vec3(.30,.80,1.),vec3(.85,.96,1.),step(.6,hs2))*bl*mix(.22,1.15,uNight);
         if((sty==1||sty==3)&&hs>.45){ float ln=smoothstep(.10+fw.x,.02,abs(fract(c.x/9.+.5)-.5)*9.*.5)*(1.-blur*.65); float run=.35+.65*smoothstep(.75,1.,fract(c.y*.03-uTime*.16+hs)); bEmis+=mix(vec3(.15,.72,1.),vec3(.8,.94,1.),step(.72,hs))*ln*run*uNight*1.05; }
@@ -147,7 +165,13 @@ export function buildingMaterial() {
       diffuseColor.rgb*=mix(.80,1.,smoothstep(-1.,12.,vWP.y));`)
       .replace('#include <roughnessmap_fragment>', `float roughnessFactor=bRough;`)
       .replace('#include <metalnessmap_fragment>', `float metalnessFactor=bMetal;`)
-      .replace('#include <emissivemap_fragment>', `totalEmissiveRadiance+=bEmis;`);
+      .replace('#include <emissivemap_fragment>', `totalEmissiveRadiance+=bEmis;`)
+      .replace('#include <lights_fragment_maps>', /* glsl */ `#include <lights_fragment_maps>
+      #if defined(INTERIOR) && defined(USE_FOG)
+      { float md=length(vFogV), mk=bWin*smoothstep(520.,300.,md)*step(uLite,.5);
+        if(mk>.12){ vec3 tn=normalize(vec3(cWN.z,0.,-cWN.x)); vec3 mn=normalize(cWN+(tn*bTilt.x+vec3(0.,bTilt.y,0.))*.022); vec3 mr=reflect(normalize(cWP-cameraPosition),mn); radiance=mix(radiance,mirrorCity(cWP+cWN*1.5,mr)*(1.+bPane*.18),mk); }
+        else radiance*=mix(1.,1.15,bWin); }
+      #endif`);
   });
 }
 
@@ -189,13 +213,16 @@ export function groundMaterial() {
         }
       } else if(kd==1){ // cỏ
         col=mix(vec3(.040,.125,.050),vec3(.110,.205,.065),n2.r)*(.6+.8*n3.b); gR=1.;
-        float fl=step(.985,h21(floor(P*2.4)))*near; col=mix(col,mix(vec3(.75,.88,1.),vec3(1.,.95,.75),h21(floor(P*2.4)+3.)),fl*.8); gE+=vec3(.1,.9,.7)*step(.992,h21(floor(P*3.1)+9.))*uNight*near*.8;
+        vec2 fc=floor(P*2.4); vec3 fh=h23(fc); float fl=step(.965,fh.z)*smoothstep(.13,.09,length(fract(P*2.4)-.2-.6*fh.xy))*near; col=mix(col,mix(vec3(.75,.88,1.),vec3(1.,.95,.75),h21(fc+3.)),fl*.85); gE+=vec3(.1,.9,.7)*step(.98,fh.z)*fl*uNight*1.4;
       } else if(kd==2){ // cát
         float rp=mix(.5,sin(P.y*2.2+n2.r*9.+P.x*.25)*.5+.5,near); float sn=mix(n1.g,n2.g,near*.55); col=mix(vec3(.80,.72,.58),vec3(.96,.90,.78),sn)*(.86+.12*rp*near+.18*n3.b*near); gR=1.;
         col*=.9+.2*smoothstep(.35,.65,n3.g)*near; gE+=col*uFogB*.14*(1.-uNight)*(.72+.28*rp); float wetS=smoothstep(-.55,-1.5,vWP.y); col*=mix(1.,.45,wetS); gWet=wetS*.75; gR=mix(1.,.35,wetS); gN=(vec2(n3.r,n3.g)-.5)*.3*near;
       } else { // vỉa hè / quảng trường
         float ts=kd==4?3.:1.5; vec2 g=P/ts; if(kd==4) g=mat2(.7071,-.7071,.7071,.7071)*g; vec2 id=floor(g), q=abs(fract(g)-.5); float jn=smoothstep(.47,.5,max(q.x,q.y))*smoothstep(90.,25.,dist);
         vec3 t1=(kd==4?vec3(.52,.62,.74):vec3(.40,.46,.53))*mix(1.,.34,uNight); col=t1*(.75+.35*h21(id)*near+.35*n2.r)*(1.-jn*.5); gR=.55; gWet=mix(.18,.8,uWet)*mix(.55,1.,pud); if(kd==4){ gWet=max(gWet,.75); gR=.25; float r=length(P-vec2(60.,-60.)); float ring=smoothstep(.12+fw,.0,abs(fract(r/7.)-.5)*7.-.0)*step(r,40.); gE+=mix(vec3(.75,.92,1.),vec3(.1,.65,1.),fract(r/40.-uTime*.1))*ring*(.3+uNight*1.4)*(.4+.6*sin(r*.3-uTime*2.)); }
+        // dải bồn cây ven đường: nhìn từ xa vẫn thấy phố có viền xanh
+        { vec2 q=abs(d); bvec2 on=bvec2(abs(q.x-15.2)<.68&&abs(abs(60.-q.y-19.)-9.)<7.2,abs(q.y-15.2)<.68&&abs(abs(60.-q.x-19.)-9.)<7.2); bool skip=P.y>850.||(P.y<-600.&&P.y>-720.&&P.x<-480.&&P.x>-720.);
+          if((on.x||on.y)&&!skip){ col=mix(vec3(.040,.125,.050),vec3(.110,.205,.065),n2.r)*(.6+.8*n3.b); float fl=step(.90,h21(floor(P*2.6))); col=mix(col,vec3(.80,.90,1.),fl*.6); gR=1.; gWet=0.; } }
         vec2 lc=abs(abs(d)-14.18); float cl=smoothstep(.10+fw,.03,min(lc.x,lc.y)); gE+=vec3(.05,.7,1.)*cl*mix(.05,.8,uNight);
       }
       // Quầng đèn đường (vị trí lặp nên tính giải tích, không tốn đèn thật)
@@ -226,23 +253,40 @@ export function oceanMaterial() {
     uniforms: { ...G }, fog: false,
     vertexShader: `varying vec3 vWP; varying vec4 vRP; uniform mat4 uReflMat; void main(){ vec4 w=modelMatrix*vec4(position,1.); vWP=w.xyz; vRP=uReflMat*vec4(w.x,0.,w.z,1.); gl_Position=projectionMatrix*viewMatrix*w; }`,
     fragmentShader: /* glsl */ `varying vec3 vWP; varying vec4 vRP; ${GLSL_COMMON}
-      vec3 wv(vec2 p,vec2 d,float f,float s,float a){ float x=dot(p,d)*f+uTime*s; return vec3(d*cos(x)*f*a,sin(x)*a); }
+      vec3 wv(vec2 p,vec2 d,float f,float s,float a){ float x=dot(p,d)*f+uTime*s; float c=cos(x), k=exp(sin(x)-1.); return vec3(d*c*k*f*a*1.6,k*a); }
+      // mạng gân sáng dưới đáy nước nông
+      float caus(vec2 p){ float a=texture2D(uNoise,p*.085+uTime*.012).r, b=texture2D(uNoise,p*.085*1.31-uTime*.014+.4).g; return pow(1.-clamp(abs(a-b)*7.,0.,1.),4.); }
       void main(){
         vec3 V=cameraPosition-vWP; float dist=length(V); V/=dist; vec2 P=vWP.xz;
-        float calm=max(abs(P.x),abs(P.y))<958.?.35:1.;
-        vec3 w=wv(P,vec2(.8,.6),.09,.8,.34)+wv(P,vec2(-.55,.83),.16,1.1,.17)+wv(P,vec2(.98,-.2),.31,1.7,.07)+wv(P,vec2(.1,1.),.52,2.3,.035);
-        float far=clamp(320./dist,.10,1.); vec2 n=w.xy*calm*far*far; float k=clamp(1.-dist/700.,.0,1.); n+=(texture2D(uNoise,P*.0031+uTime*.0011).rg-.5)*.16*(1.-k);
-        n+=((texture2D(uNoise,P*.021+uTime*.006).rg+texture2D(uNoise,P*.053-uTime*.011).gb-1.)*.42+(texture2D(uNoise,P*.17+uTime*.02).rb-.5)*.24)*k*mix(.55,1.,calm);
+        float calm=max(abs(P.x),abs(P.y))<958.?.3:1.;
+        vec3 w=wv(P,vec2(.8,.6),.075,.8,.62)+wv(P,vec2(-.55,.83),.13,1.05,.33)+wv(P,vec2(.96,-.28),.23,1.5,.16)+wv(P,vec2(.1,1.),.41,2.1,.075)+wv(P,vec2(-.86,-.5),.67,2.8,.036);
+        float far=clamp(340./dist,.10,1.); vec2 n=w.xy*calm*far*sqrt(far); float k=clamp(1.-dist/760.,.0,1.); n+=(texture2D(uNoise,P*.0031+uTime*.0011).rg-.5)*.16*(1.-k);
+        float nk=clamp(1.-dist/150.,0.,1.); n+=((texture2D(uNoise,P*.021+uTime*.006).rg+texture2D(uNoise,P*.053-uTime*.011).gb-1.)*.40+(texture2D(uNoise,P*.17+uTime*.02).rb-.5)*.24+(texture2D(uNoise,P*.47-uTime*.035).gb-.5)*.16*nk)*k*mix(.6,1.,calm);
         vec3 N=normalize(vec3(-n.x,1.,-n.y));
         float fr=.02+.98*pow(1.-max(dot(N,V),0.),5.); fr=min(fr,.92);
-        vec3 R=reflect(-V,N); R.y=abs(R.y);
-        vec3 sky=mix(atmoColor(R),mix(vec3(.10,.36,.80),vec3(.02,.05,.16),uNight),smoothstep(.0,.65,R.y));
-        if(uReflOn>.5){ vec2 uv=vRP.xy/vRP.w+n*clamp(9./dist,.012,.10); vec3 a=vec3(0.); for(int i=-3;i<4;i++){ float f=float(i); a+=min(textureLod(uRefl,uv+vec2(n.x*.012*f,f*.017*(1.+k)),2.).rgb,vec3(1.9)); } sky=a/7.; }
-        float sh=clamp((P.y-955.)/110.,0.,1.); float inBeach=step(abs(P.x),974.)*step(900.,P.y);
-        vec3 deep=mix(vec3(.006,.105,.215),vec3(.003,.018,.055),uNight), shal=mix(vec3(.06,.50,.60),vec3(.02,.10,.20),uNight);
-        vec3 wc=mix(deep,shal,inBeach*(1.-sh)*.85+.12*(1.-calm)); wc+=shal*max(w.z,0.)*.35*far*far;
-        float sp=pow(max(dot(R,uSunDir),0.),260.); vec3 col=mix(wc,sky,fr)+uFogB*sp*mix(5.,1.2,uNight);
-        if(inBeach>.5){ float e=P.y-963.+sin(P.x*.05+uTime*.45)*3.2+sin(P.x*.21-uTime*.6)*1.1+sin(uTime*.55)*3.; float fo=texture2D(uNoise,P*.09+uTime*.01).b; float f1=smoothstep(3.2,0.,abs(e))*smoothstep(.35,.7,fo+.25); float f2=smoothstep(2.6,0.,abs(e-17.+sin(P.x*.03)*4.))*smoothstep(.5,.75,fo); col=mix(col,(uFogA*.5+.45)*mix(1.,.35,uNight),clamp(f1+f2*.7,0.,1.)*.85); }
+        vec3 R=reflect(-V,N); R.y=abs(R.y); float day=1.-uNight;
+        vec3 sky=mix(atmoColor(R),mix(uMidC,uZenC,smoothstep(.2,.8,R.y)),smoothstep(.0,.35,R.y));
+        if(uReflOn>.5){ vec2 uv=vRP.xy/vRP.w+n*clamp(9./dist,.012,.10); vec3 a=vec3(0.); for(int i=-2;i<3;i++){ float f=float(i)*1.4; a+=min(textureLod(uRefl,uv+vec2(n.x*.012*f,f*.017*(1.+k)),2.).rgb,vec3(1.9)); } sky=a/5.; }
+        float inBeach=step(abs(P.x),974.)*step(900.,P.y); float off=max(P.y-963.,0.)+max(abs(P.x)-974.,0.)*step(900.,P.y); if(P.y<900.) off=calm<.5?70.:260.;
+        // độ sâu: cát trắng → ngọc lam → xanh thẳm, xen các dải san hô
+        float reef=texture2D(uNoise,P*.0042).r; float dp=clamp(off/mix(120.,210.,reef),0.,1.); dp=1.-pow(1.-dp,1.7);
+        vec3 deep=mix(vec3(.004,.105,.235),vec3(.003,.018,.055),uNight), mid=mix(vec3(.012,.33,.47),vec3(.01,.05,.11),uNight), shal=mix(vec3(.24,.70,.70),vec3(.03,.10,.17),uNight);
+        vec3 wc=mix(shal,mid,smoothstep(0.,.45,dp)); wc=mix(wc,deep,smoothstep(.35,1.,dp)); wc*=1.-.28*smoothstep(.5,.62,reef)*smoothstep(.95,.3,dp)*step(calm,1.1)*step(.5,calm);
+        wc+=shal*caus(P)*.55*day*clamp(1.-dist/130.,0.,1.)*smoothstep(.6,.05,dp);
+        // ánh sáng xuyên qua ngọn sóng
+        float bk=pow(max(dot(-V,uSunDir)*.5+.5,0.),3.); wc+=mix(vec3(.05,.42,.42),vec3(.0,.05,.08),uNight)*max(w.z-.25,0.)*(.35+bk)*far*calm;
+        float sun=citySun(vec3(P.x,1.,P.y),vec3(0.)); wc*=mix(.55,1.,sun);
+        vec3 col=mix(wc,sky,fr);
+        // đường nắng lấp lánh
+        float rl=max(dot(R,uSunDir),0.); float sp=pow(rl,240.)*3.6; vec2 gp=P*1.7; float gz=texture2D(uNoise,gp*.13+uTime*.05).b*texture2D(uNoise,gp*.19-uTime*.043).b; sp+=smoothstep(.36,.50,gz)*pow(rl,14.)*3.2*clamp(1.-dist/620.,0.,1.); col+=uFogB*sp*sun*mix(1.35,.32,uNight);
+        // bọt trên đầu sóng ngoài khơi
+        float fo=texture2D(uNoise,P*.09+uTime*.01).b, fo2=texture2D(uNoise,P*.31-uTime*.02).b; vec3 fc=mix((uFogA*.4+.62)*mix(.6,1.,sun),vec3(.10,.20,.34),uNight);
+        col=mix(col,fc,smoothstep(.78,1.02,w.z+(fo-.5)*.7)*smoothstep(.42,.62,fo2)*.62*step(.5,calm)*clamp(1.-dist/900.,0.,1.)*smoothstep(20.,90.,off));
+        if(inBeach>.5){
+          float bend=sin(P.x*.05+uTime*.45)*3.2+sin(P.x*.21-uTime*.6)*1.1+sin(P.x*.011)*7.; float e=P.y-963.+bend+sin(uTime*.55)*3.; float fz=smoothstep(.34,.66,fo*.6+fo2*.45);
+          float f1=smoothstep(3.6,0.,abs(e))*(.45+.75*fz), tr=smoothstep(15.,0.,e)*step(0.,e)*fz*.55; // mép sóng và vệt bọt tan
+          float ro=0.; for(int i=0;i<3;i++){ float ph=fract(uTime*.055+float(i)/3.); float z=mix(62.,2.,ph); float q=e-z+sin(P.x*.03+float(i)*2.1)*5.+(fo-.5)*7.; float br=smoothstep(0.,.25,ph)*smoothstep(1.,.8,ph); ro+=(smoothstep(2.4,0.,abs(q))+smoothstep(9.,0.,q)*step(0.,q)*.55*fz)*br*smoothstep(.30,.62,fo2+br*.22); col+=shal*smoothstep(4.,0.,abs(q+3.))*br*.22*day; }
+          col=mix(col,fc,clamp(f1+tr+ro*.85,0.,1.)*.92); }
         gl_FragColor=vec4(applyAtmo(col,-V*dist),1.);
       }`,
   });
