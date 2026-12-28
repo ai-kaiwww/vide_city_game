@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { G, GLSL_COMMON, patch } from './globals.js';
 import { PITCH, ROAD, HALF } from '../world/layout.js';
+import { MIRROR_GLSL } from './mirror.js';
 
 /** Vật liệu công trình: 1 shader cho cả thành phố – cửa sổ, nội thất parallax, kính, cửa hàng. */
 export function buildingMaterial() {
@@ -13,24 +14,7 @@ export function buildingMaterial() {
       float bRough, bMetal, bWin, bPane; vec3 bEmis; vec2 bTilt;
 `)
       .replace('#include <fog_pars_fragment>', /* glsl */ `#include <fog_pars_fragment>
-      // Phản chiếu trong kính: dò tia trên bản đồ độ cao thành phố, trúng nhà thì tô mặt tiền, trượt thì lấy trời mây
-      vec3 skyMirror(vec3 R){
-        float y=max(R.y,0.); vec3 c=mix(atmoColor(R),uMidC,smoothstep(0.,.26,y)); c=mix(c,mix(uMidC,uZenC,mix(.42,1.,uNight)),smoothstep(.14,.9,y)); vec2 q=R.xz/(y+.16);
-        float n=texture2D(uNoise,q*.055+uTime*.0006).r*.62+texture2D(uNoise,q*.17).g*.38; float k=smoothstep(.47,.66,n)*smoothstep(.02,.2,y); vec3 cl=mix(vec3(1.10),uFogA*.55+.05,uNight);
-        return mix(c,cl,k*.85)+uSunLit*.6*pow(max(dot(R,uSunDir),0.),420.);
-      }
-      vec3 mirrorCity(vec3 o, vec3 R){
-        vec3 sky=skyMirror(R); float t=9.,pt=0.; vec3 q=o; float H=0.; bool hit=false;
-        for(int i=0;i<11;i++){ q=o+R*t; if(q.y<0.){ hit=true; H=0.; break; } if(q.y>900.) break; H=textureLod(uCity,cityUV(q.xz),i<4?0.:1.).r; if(q.y<H-1.){ hit=true; break; } pt=t; t*=1.42; }
-        if(!hit) return sky;
-        for(int i=0;i<4;i++){ float m=(pt+t)*.5; q=o+R*m; float h=textureLod(uCity,cityUV(q.xz),0.).r; if(q.y<max(h-1.,0.)){ t=m; H=h; } else pt=m; }
-        q=o+R*t; float sun=citySun(q-R*5.,vec3(0.)); vec3 c;
-        if(H<2.||q.y<.6){ c=vec3(.20,.24,.30)*(uSunLit*.24*sun+uMidC*.55+.02); }
-        else { vec2 Rh=normalize(R.xz); float nl=max(-dot(Rh,normalize(uSunDir.xz))*length(uSunDir.xz),0.); float cell=h21(floor(q.xz/46.)); float g=clamp(q.y/max(H,1.),0.,1.); vec3 wall=mix(vec3(.42,.68,.96),vec3(.95,.97,1.),mix(.35,1.,cell>.35?g:1.-g));
-          float fl=fract(q.y/3.6), wd=fract((q.x+q.z)/3.3), fd=exp(-t*.006); float w=mix(.5,step(.3,fl)*step(.16,wd),fd); vec3 gl=mix(vec3(.10,.28,.52),sky*.7,.5); c=mix(wall*(uSunLit*.30*sun*(nl+.12)+uMidC*.5+uBounce*.35+.015),gl,w*.62);
-          c+=mix(vec3(1.,.82,.6),vec3(.6,.84,1.),cell)*uNight*step(.62,h21(floor(vec2(q.y/3.6,(q.x+q.z)/3.3))))*.5*w; }
-        return applyAtmo(c,R*t*1.2);
-      }
+      ${MIRROR_GLSL}
       // Giả lập nội thất: bắn tia vào một căn phòng hộp sau ô cửa
       vec3 room(vec2 f, vec3 d, vec3 dim, vec3 h, vec3 tone){
         vec3 p=vec3(f*dim.xy,0.);
@@ -215,8 +199,11 @@ export function groundMaterial() {
         col=mix(vec3(.040,.125,.050),vec3(.110,.205,.065),n2.r)*(.6+.8*n3.b); gR=1.;
         vec2 fc=floor(P*2.4); vec3 fh=h23(fc); float fl=step(.965,fh.z)*smoothstep(.13,.09,length(fract(P*2.4)-.2-.6*fh.xy))*near; col=mix(col,mix(vec3(.75,.88,1.),vec3(1.,.95,.75),h21(fc+3.)),fl*.85); gE+=vec3(.1,.9,.7)*step(.98,fh.z)*fl*uNight*1.4;
       } else if(kd==2){ // cát
-        float rp=mix(.5,sin(P.y*2.2+n2.r*9.+P.x*.25)*.5+.5,near); float sn=mix(n1.g,n2.g,near*.55); col=mix(vec3(.80,.72,.58),vec3(.96,.90,.78),sn)*(.86+.12*rp*near+.18*n3.b*near); gR=1.;
-        col*=.9+.2*smoothstep(.35,.65,n3.g)*near; gE+=col*uFogB*.14*(1.-uNight)*(.72+.28*rp); float wetS=smoothstep(-.55,-1.5,vWP.y); col*=mix(1.,.45,wetS); gWet=wetS*.75; gR=mix(1.,.35,wetS); gN=(vec2(n3.r,n3.g)-.5)*.3*near;
+        vec4 s1=texture2D(uNoise,mat2(.809,.588,-.588,.809)*P*.0091), s2=texture2D(uNoise,mat2(.423,-.906,.906,.423)*P*.047+s1.rg*.35), s3=texture2D(uNoise,mat2(.94,.342,-.342,.94)*P*.29+s2.b*.12);
+        float mid=smoothstep(420.,60.,dist), pt=smoothstep(.40,.62,s1.g*.6+s2.r*.4), ph=dot(P,vec2(.42,2.15))+s1.r*26.+s2.g*7.; float rp=mix(.5,pow(.5+.5*sin(ph),1.5),near*pt); float sn=clamp(s1.b*.55+s2.g*.45,0.,1.);
+        col=mix(vec3(.80,.72,.58),vec3(.97,.91,.80),smoothstep(.25,.75,sn))*(.88+.13*rp*near+.10*(s2.b-.5)*mid+.12*(s3.b-.5)*near+.10*(n3.b-.5)*smoothstep(45.,8.,dist)); gR=1.;
+        { vec2 q=P*1.7; vec2 id=floor(q); vec3 h=h23(id); float sh=step(.985,h.z)*smoothstep(.16,.10,length((fract(q)-.2-.6*h.xy)*vec2(1.,1.6)))*smoothstep(40.,10.,dist); col=mix(col,mix(vec3(.98,.96,.92),vec3(.62,.70,.78),step(.6,h.x)),sh); } // vỏ sò
+        gE+=col*uFogB*.14*(1.-uNight)*(.72+.28*rp); float wetS=smoothstep(-.55,-1.5,vWP.y); col*=mix(1.,.45,wetS); gWet=wetS*.75; gR=mix(1.,.35,wetS); gN=(vec2(n3.r,n3.g)-.5)*.3*near+vec2(.19,.98)*cos(ph)*.16*near*pt*(1.-wetS);
       } else { // vỉa hè / quảng trường
         float ts=kd==4?3.:1.5; vec2 g=P/ts; if(kd==4) g=mat2(.7071,-.7071,.7071,.7071)*g; vec2 id=floor(g), q=abs(fract(g)-.5); float jn=smoothstep(.47,.5,max(q.x,q.y))*smoothstep(90.,25.,dist);
         vec3 t1=(kd==4?vec3(.52,.62,.74):vec3(.40,.46,.53))*mix(1.,.34,uNight); col=t1*(.75+.35*h21(id)*near+.35*n2.r)*(1.-jn*.5); gR=.55; gWet=mix(.18,.8,uWet)*mix(.55,1.,pud); if(kd==4){ gWet=max(gWet,.75); gR=.25; float r=length(P-vec2(60.,-60.)); float ring=smoothstep(.12+fw,.0,abs(fract(r/7.)-.5)*7.-.0)*step(r,40.); gE+=mix(vec3(.75,.92,1.),vec3(.1,.65,1.),fract(r/40.-uTime*.1))*ring*(.3+uNight*1.4)*(.4+.6*sin(r*.3-uTime*2.)); }
@@ -238,7 +225,7 @@ export function groundMaterial() {
       .replace('#include <emissivemap_fragment>', /* glsl */ `totalEmissiveRadiance+=gE;
         #ifdef REFLECT
         if(uReflOn>.5&&gWet>.02){
-          vec3 V=normalize(cameraPosition-vWP); float fr=.035+.965*pow(1.-max(V.y,0.),5.);
+          vec3 V=normalize(cameraPosition-vWP); float fr=.035+.965*pow(max(1.-max(V.y,0.),0.),5.);
           vec2 rn=(texture2D(uNoise,P*.23).rg+texture2D(uNoise,P*.9+vec2(uTime*.02*uWet,0.)).gb-1.)*mix(.012,.022,1.-pud);
           vec2 uv=vRP.xy/vRP.w+rn*clamp(14./dist,.12,1.2); float lod=mix(3.4,.8,pud*gWet);
           vec3 rf=textureLod(uRefl,uv,lod).rgb*.44; for(int i=1;i<4;i++){ float o=float(i)*mix(.012,.003,pud)*clamp(40./dist,.3,2.); rf+=(textureLod(uRefl,uv+vec2(0.,o),lod+.6).rgb+textureLod(uRefl,uv-vec2(0.,o),lod+.6).rgb)*.093; }
@@ -255,21 +242,23 @@ export function oceanMaterial() {
     fragmentShader: /* glsl */ `varying vec3 vWP; varying vec4 vRP; ${GLSL_COMMON}
       vec3 wv(vec2 p,vec2 d,float f,float s,float a){ float x=dot(p,d)*f+uTime*s; float c=cos(x), k=exp(sin(x)-1.); return vec3(d*c*k*f*a*1.6,k*a); }
       // mạng gân sáng dưới đáy nước nông
-      float caus(vec2 p){ float a=texture2D(uNoise,p*.085+uTime*.012).r, b=texture2D(uNoise,p*.085*1.31-uTime*.014+.4).g; return pow(1.-clamp(abs(a-b)*7.,0.,1.),4.); }
+      float caus(vec2 p){ float a=texture2D(uNoise,p*.085+uTime*.012).r, b=texture2D(uNoise,p*.085*1.31-uTime*.014+.4).g; return pow(max(1.-clamp(abs(a-b)*7.,0.,1.),0.),4.); }
       void main(){
         vec3 V=cameraPosition-vWP; float dist=length(V); V/=dist; vec2 P=vWP.xz;
         float calm=max(abs(P.x),abs(P.y))<958.?.3:1.;
-        vec3 w=wv(P,vec2(.8,.6),.075,.8,.62)+wv(P,vec2(-.55,.83),.13,1.05,.33)+wv(P,vec2(.96,-.28),.23,1.5,.16)+wv(P,vec2(.1,1.),.41,2.1,.075)+wv(P,vec2(-.86,-.5),.67,2.8,.036);
+        // bẻ cong mặt sóng bằng nhiễu lớn để nhìn từ trên cao không lộ hoa văn lặp
+        vec4 wp=texture2D(uNoise,P*.00093+uTime*.0004); vec2 Q=P+(wp.rg-.5)*150.+(texture2D(uNoise,P*.0041).gr-.5)*34.; float gust=smoothstep(.36,.66,wp.g*.6+texture2D(uNoise,P*.0027-uTime*.0006).r*.4);
+        vec3 w=wv(Q,vec2(.8,.6),.075,.8,.62)+wv(Q,vec2(-.55,.83),.13,1.05,.33)+wv(Q,vec2(.96,-.28),.23,1.5,.16)+wv(P,vec2(.1,1.),.41,2.1,.075)+wv(P,vec2(-.86,-.5),.67,2.8,.036);
         float far=clamp(340./dist,.10,1.); vec2 n=w.xy*calm*far*sqrt(far); float k=clamp(1.-dist/760.,.0,1.); n+=(texture2D(uNoise,P*.0031+uTime*.0011).rg-.5)*.16*(1.-k);
         float nk=clamp(1.-dist/150.,0.,1.); n+=((texture2D(uNoise,P*.021+uTime*.006).rg+texture2D(uNoise,P*.053-uTime*.011).gb-1.)*.40+(texture2D(uNoise,P*.17+uTime*.02).rb-.5)*.24+(texture2D(uNoise,P*.47-uTime*.035).gb-.5)*.16*nk)*k*mix(.6,1.,calm);
         vec3 N=normalize(vec3(-n.x,1.,-n.y));
-        float fr=.02+.98*pow(1.-max(dot(N,V),0.),5.); fr=min(fr,.92);
+        float fr=.02+.98*pow(max(1.-max(dot(N,V),0.),0.),5.); fr=min(fr,.92);
         vec3 R=reflect(-V,N); R.y=abs(R.y); float day=1.-uNight;
         vec3 sky=mix(atmoColor(R),mix(uMidC,uZenC,smoothstep(.2,.8,R.y)),smoothstep(.0,.35,R.y));
         if(uReflOn>.5){ vec2 uv=vRP.xy/vRP.w+n*clamp(9./dist,.012,.10); vec3 a=vec3(0.); for(int i=-2;i<3;i++){ float f=float(i)*1.4; a+=min(textureLod(uRefl,uv+vec2(n.x*.012*f,f*.017*(1.+k)),2.).rgb,vec3(1.9)); } sky=a/5.; }
         float inBeach=step(abs(P.x),974.)*step(900.,P.y); float off=max(P.y-963.,0.)+max(abs(P.x)-974.,0.)*step(900.,P.y); if(P.y<900.) off=calm<.5?70.:260.;
         // độ sâu: cát trắng → ngọc lam → xanh thẳm, xen các dải san hô
-        float reef=texture2D(uNoise,P*.0042).r; float dp=clamp(off/mix(120.,210.,reef),0.,1.); dp=1.-pow(1.-dp,1.7);
+        float reef=texture2D(uNoise,P*.0042).r; float dp=clamp(off/mix(120.,210.,reef),0.,1.); dp=1.-pow(max(1.-dp,0.),1.7);
         vec3 deep=mix(vec3(.004,.105,.235),vec3(.003,.018,.055),uNight), mid=mix(vec3(.012,.33,.47),vec3(.01,.05,.11),uNight), shal=mix(vec3(.24,.70,.70),vec3(.03,.10,.17),uNight);
         vec3 wc=mix(shal,mid,smoothstep(0.,.45,dp)); wc=mix(wc,deep,smoothstep(.35,1.,dp)); wc*=1.-.28*smoothstep(.5,.62,reef)*smoothstep(.95,.3,dp)*step(calm,1.1)*step(.5,calm);
         wc+=shal*caus(P)*.55*day*clamp(1.-dist/130.,0.,1.)*smoothstep(.6,.05,dp);
@@ -281,7 +270,7 @@ export function oceanMaterial() {
         float rl=max(dot(R,uSunDir),0.); float sp=pow(rl,240.)*3.6; vec2 gp=P*1.7; float gz=texture2D(uNoise,gp*.13+uTime*.05).b*texture2D(uNoise,gp*.19-uTime*.043).b; sp+=smoothstep(.36,.50,gz)*pow(rl,14.)*3.2*clamp(1.-dist/620.,0.,1.); col+=uFogB*sp*sun*mix(1.35,.32,uNight);
         // bọt trên đầu sóng ngoài khơi
         float fo=texture2D(uNoise,P*.09+uTime*.01).b, fo2=texture2D(uNoise,P*.31-uTime*.02).b; vec3 fc=mix((uFogA*.4+.62)*mix(.6,1.,sun),vec3(.10,.20,.34),uNight);
-        col=mix(col,fc,smoothstep(.78,1.02,w.z+(fo-.5)*.7)*smoothstep(.42,.62,fo2)*.62*step(.5,calm)*clamp(1.-dist/900.,0.,1.)*smoothstep(20.,90.,off));
+        col=mix(col,fc,smoothstep(.78,1.02,w.z+(fo-.5)*.7)*smoothstep(.42,.62,fo2)*.62*step(.5,calm)*clamp(1.-dist/520.,0.,1.)*smoothstep(20.,90.,off)*gust);
         if(inBeach>.5){
           float bend=sin(P.x*.05+uTime*.45)*3.2+sin(P.x*.21-uTime*.6)*1.1+sin(P.x*.011)*7.; float e=P.y-963.+bend+sin(uTime*.55)*3.; float fz=smoothstep(.34,.66,fo*.6+fo2*.45);
           float f1=smoothstep(3.6,0.,abs(e))*(.45+.75*fz), tr=smoothstep(15.,0.,e)*step(0.,e)*fz*.55; // mép sóng và vệt bọt tan
@@ -326,7 +315,7 @@ export function holoMaterial(color, { skinning = false, tex = null, alpha = 0.7,
         #ifdef TEX
         vec4 t=texture2D(map,vUv); vec3 c=t.rgb*t.rgb*1.5*sc+uC*sw*.35; float a=max(t.a,.12);
         #else
-        float fr=pow(1.-abs(dot(normalize(vN),V)),1.7); vec3 c=mix(uC,uC2,.5+.5*sin(y*.09+uTime*.5))*(fr*1.45+.11)*sc+uC*sw*.5; float a=1.;
+        float fr=pow(max(1.-abs(dot(normalize(vN),V)),0.),1.7); vec3 c=mix(uC,uC2,.5+.5*sin(y*.09+uTime*.5))*(fr*1.45+.11)*sc+uC*sw*.5; float a=1.;
         #endif
         float dk=1.-uNight; gl_FragColor=vec4(c*uA*a*mix(.62,1.15,uNight)*exp(-d*.00045),dk*uA*clamp(max(c.r,max(c.g,c.b))*.7,0.,.7)); }`,
   });

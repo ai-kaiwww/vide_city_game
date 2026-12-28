@@ -22,24 +22,22 @@ export class Hud {
       <div id="tl"><div id="obj"></div><div id="timer"></div></div>
       <div id="tr"><div id="stars">${'<i>★</i>'.repeat(5)}</div><div id="cash"><b>₵0</b><span></span></div><div id="wep"><span></span><b></b></div></div>
       <div id="boss"><span></span><div><i></i></div></div>
-      <div id="bl"><div id="mini"><canvas></canvas><svg viewBox="0 0 220 220">
-          <path class="bg" d="M103 5.2A105 105 0 0 0 103 214.8" pathLength="100"/><path class="hp" d="M103 214.8A105 105 0 0 1 103 5.2" pathLength="100"/>
-          <path class="bg" d="M117 5.2A105 105 0 0 1 117 214.8" pathLength="100"/><path class="ar" d="M117 214.8A105 105 0 0 0 117 5.2" pathLength="100"/></svg></div>
+      <div id="bl"><div id="mini"><canvas class="ov"></canvas></div>
         <div id="place"><b></b><span></span></div></div>
       <div id="speedo"><svg viewBox="0 0 200 200"><path class="bg" d="M43.4 156.6A80 80 0 1 1 156.6 156.6" pathLength="100"/><path class="sp" d="M43.4 156.6A80 80 0 1 1 156.6 156.6" pathLength="100"/><path class="bg n" d="M53.3 146.7A66 66 0 1 1 146.7 146.7" pathLength="100"/><path class="ni" d="M53.3 146.7A66 66 0 1 1 146.7 146.7" pathLength="100"/></svg><b>0</b><em>km/h</em><span class="alt"></span><div class="dur"><i></i></div></div>
       <div id="fuel"><span>PHẢN LỰC</span><div><i></i></div></div>
       <div id="cross"><i></i><i></i><i></i><i></i><u></u></div><div id="hitm"></div><div id="hurts"></div>
       <div id="goal"><i></i><span></span></div><div id="bubs"></div>
-      <div id="prompt"></div><div id="toast"></div><div id="veh"></div><div id="radio"><b></b><span></span></div>
+      <div id="feat"><b></b><span></span></div><div id="prompt"></div><div id="toast"></div><div id="veh"></div><div id="radio"><b></b><span></span></div>
       <div id="keys"></div><div id="big"><b></b><span></span></div><div id="say"><b></b><p></p></div></div>`);
     root.append(this.el); this.$ = (q) => this.el.querySelector(q);
-    this.bigMap = el('<div id="bigmap" class="layer"><canvas></canvas><header><b>BẢN ĐỒ VỊNH NEON</b><span>Bấm vào bản đồ để đặt điểm đến · <kbd>M</kbd> đóng</span></header><ul></ul></div>'); root.append(this.bigMap);
+    this.bigMap = el('<div id="bigmap" class="layer"><canvas></canvas><header><b>BẢN ĐỒ VỊNH NEON</b><span>Bấm để đặt điểm đến · Lăn chuột để phóng to · Kéo để di chuyển · <kbd>M</kbd> đóng</span></header><ul></ul></div>'); root.append(this.bigMap);
     this.shopUi = new Shop(root, this);
-    for (const [k, q] of Object.entries({ obj: '#obj', timerE: '#timer', cashB: '#cash b', cashD: '#cash span', wepN: '#wep span', wepA: '#wep b', prompt: '#prompt', toastE: '#toast', bigE: '#big', sayE: '#say', cross: '#cross', hitm: '#hitm', goalE: '#goal', bubs: '#bubs', hurtsE: '#hurts', veh: '#veh', radioE: '#radio', keysE: '#keys', bossE: '#boss', speedo: '#speedo', fuelE: '#fuel' })) this[k] = this.$(q);
-    this.arc = { hp: this.$('.hp'), ar: this.$('.ar'), sp: this.$('.sp'), ni: this.$('.ni') }; this.stE = [...this.el.querySelectorAll('#stars i')];
+    for (const [k, q] of Object.entries({ obj: '#obj', timerE: '#timer', cashB: '#cash b', cashD: '#cash span', wepN: '#wep span', wepA: '#wep b', prompt: '#prompt', featE: '#feat', toastE: '#toast', bigE: '#big', sayE: '#say', cross: '#cross', hitm: '#hitm', goalE: '#goal', bubs: '#bubs', hurtsE: '#hurts', veh: '#veh', radioE: '#radio', keysE: '#keys', bossE: '#boss', speedo: '#speedo', fuelE: '#fuel' })) this[k] = this.$(q);
+    this.arc = { sp: this.$('.sp'), ni: this.$('.ni') }; this.stE = [...this.el.querySelectorAll('#stars i')];
   }
   attach(g) {
-    this.g = g; this.map = new GameMap(g, this.$('#mini canvas'), this.bigMap.querySelector('canvas'));
+    this.g = g; this.map = new GameMap(g, this.$('#mini .ov'), this.bigMap.querySelector('canvas'));
     const seen = new Set(); this.bigMap.querySelector('ul').innerHTML = g.markers.list.filter((m) => !seen.has(m.label) && !m.mission && seen.add(m.label)).map((m) => `<li><i style="color:${hex(m.col)}">${m.icon}</i>${m.label}</li>`).join('') + '<li><i style="color:#ffd23a">!</i>Nhiệm vụ</li><li><i style="color:#ff5adc">◆</i>Ngọc Ký Ức</li><li><i style="color:#35d8ff">■</i>Xe riêng</li>';
   }
   /** Ghi giá trị chỉ khi khác lần trước. */
@@ -61,6 +59,8 @@ export class Hud {
   cinema(on) { this.el.classList.toggle('cinema', on); }
   vehicle(n) { this.veh.textContent = n; this.pop(this.veh); }
   radio(a) { const s = a.station; this.radioE.firstChild.textContent = '♪ ' + s.n; this.radioE.lastChild.textContent = s.d || ''; this.pop(this.radioE); }
+  /** Chữ nổi giữa màn hình: hạ gục, né sát. */
+  feat(t, sub = '', small) { const e = this.featE; e.className = ''; e.firstChild.textContent = t; e.lastChild.textContent = sub; void e.offsetWidth; e.className = small ? 'on sm' : 'on'; }
   hit(kill) { this.hitm.classList.toggle('kill', !!kill); this.pop(this.hitm); }
   hurtFrom(p) { if (!p) return; const old = this.hurts.find((h) => h.p === p); if (old) { old.t = 1.2; return; } if (this.hurts.length > 5) return; const e = el('<i></i>'); this.hurtsE.append(e); this.hurts.push({ e, p, t: 1.2 }); }
   bubble(ent, t) { const o = this.bubbles.find((b) => b.ent === ent); if (o) { o.e.textContent = t; o.t = 3; return; } if (this.bubbles.length > 5) return; const e = el('<div></div>'); e.textContent = t; this.bubs.append(e); this.bubbles.push({ e, ent, t: 3 }); }
@@ -72,7 +72,7 @@ export class Hud {
   project(p, y = 0) { const c = this.g.camera; _v.copy(p); _v.y += y; _v.applyMatrix4(c.matrixWorldInverse); const back = _v.z > -0.1; _v.applyMatrix4(c.projectionMatrix); this.px = (_v.x * 0.5 + 0.5) * innerWidth; this.py = (0.5 - _v.y * 0.5) * innerHeight; return !back; }
   frame(dt) {
     const g = this.g, P = g.player, v = P.vehicle, A = this.arc; if (this.cache.keymode !== !!v) { this.cache.keymode = !!v; this.help(v ? 'car' : 'foot'); }
-    const dash = (k, e, f) => this.set(k, Math.round(clamp(f) * 200), (x) => { e.style.strokeDasharray = `${x / 2} 200`; }); dash('hp', A.hp, P.hp / 100); dash('ar', A.ar, P.armor / 100); this.set('low', P.hp < 28, (x) => A.hp.classList.toggle('low', x));
+    const dash = (k, e, f) => this.set(k, Math.round(clamp(f) * 200), (x) => { e.style.strokeDasharray = `${x / 2} 200`; }); const mp = this.map; mp.hp += (P.hp / 100 - mp.hp) * 0.2; mp.ar += (P.armor / 100 - mp.ar) * 0.2; mp.low = P.hp < 28;
     const W = WEAPONS[P.weapon] || WEAPONS.fist; this.text('wn', this.wepN, W.name); this.text('wa', this.wepA, P.weapon === 'fist' ? '' : P.ammo[P.weapon]);
     this.cls(this.speedo, 'on', !!v); this.cls(this.fuelE, 'on', !v && (P.fuel < 0.995 || P.jet)); if (v) { this.text('sp', this.speedo.querySelector('b'), Math.round(P.speed * 3.6)); dash('spa', A.sp, P.speed / 140); dash('nia', A.ni, v.nitro); this.text('al', this.speedo.querySelector('.alt'), v.flying ? `▲ ${Math.max(0, Math.round(v.pos.y))} m` : 'mặt đường'); this.set('dur', Math.round(clamp(v.hp / v.spec.hp) * 100), (x) => { const i = this.speedo.querySelector('.dur i'); i.style.transform = `scaleX(${x / 100})`; i.classList.toggle('low', x < 35); }); } else this.set('fu', Math.round(P.fuel * 100), (x) => (this.fuelE.querySelector('i').style.transform = `scaleX(${x / 100})`));
     // tâm ngắm
@@ -85,5 +85,5 @@ export class Hud {
     for (let i = this.hurts.length - 1; i >= 0; i--) { const h = this.hurts[i]; h.t -= dt; if (h.t < 0) { h.e.remove(); this.hurts.splice(i, 1); continue; } const a = Math.atan2(h.p.x - P.pos.x, h.p.z - P.pos.z) - P.cy; h.e.style.opacity = Math.min(1, h.t * 1.6); h.e.style.transform = `rotate(${-a}rad) translateY(-150px)`; }
     this.map.draw(dt);
   }
-  openMap(on) { this.bigMap.classList.toggle('on', on); if (on) { this.map.route(); this.map.drawBig(); } }
+  openMap(on) { this.bigMap.classList.toggle('on', on); this.map.open(on); }
 }

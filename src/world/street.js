@@ -15,7 +15,7 @@ const kept = (x, z, min = 0) => KEEP.some(([a, b, r]) => r > min && Math.hypot(x
 
 /** Rải đồ vật vỉa hè lên thành phố đã xây xong; chỉ đặt ở chỗ không đụng nhà. */
 export function planStreet(city) {
-  const r = mulberry(3000), col = city.col, out = { planters: [], holos: [], cafes: [], jets: [], pools: [], tufts: [] };
+  const r = mulberry(3000), col = city.col, out = { planters: [], holos: [], cafes: [], jets: [], pools: [], tufts: [...city.tufts] };
   const free = (x, z, R) => { for (const o of col.near(x, z, R)) { if (o.y1 < 0.6 || o.y0 > 5) continue; if (o.t ? Math.hypot(x - o.x, z - o.z) < o.r + R : Math.abs(x - o.x) < o.hx + R && Math.abs(z - o.z) < o.hz + R) return false; } return true; };
   const pool = (x, z, s = 1) => { if (!free(x, z, 3.4 * s)) return; out.pools.push([x, SIDE_Y, z, s]); out.jets.push([x, SIDE_Y + 0.5, z, 4.6 * s]); for (let k = 0; k < 6; k++) { const a = k * TAU / 6; out.jets.push([x + Math.cos(a) * 2 * s, SIDE_Y + 0.4, z + Math.sin(a) * 2 * s, 1.7 * s]); } col.cyl(x, z, 3.1 * s, 0, SIDE_Y + 0.62); city.trees = city.trees.filter((t) => t[1] > 1 || (t[0] - x) ** 2 + (t[2] - z) ** 2 > 30 * s); };
   for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {

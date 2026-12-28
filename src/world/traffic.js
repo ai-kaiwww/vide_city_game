@@ -1,27 +1,23 @@
 import * as THREE from 'three';
-import { mergeParts, M4 } from './geo.js';
-import { unitBox as B } from './props.js';
-import { vehicleGeometry, vehicleMaterial, SPEC, PAINTS } from '../entities/vehicleModels.js';
+import { vehicleGeo, vehicleMaterial, vehicleGlass, SPEC, PAINTS } from '../entities/vehicleModels.js';
 import { N, HALF, PITCH, roadPos, terrainY } from './layout.js';
 import { mulberry, rand, pick, clamp, lerpAngle, damp } from '../core/util.js';
 import { G } from '../gfx/globals.js';
 
 const TYPES = ['taxi', 'pod', 'gt', 'truck', 'bus', 'cop', 'bike'];
-/** Phiên bản xa: ~80 tam giác + vệt đèn, để hàng trăm xe vẫn nhẹ. */
-function farGeo(type) {
-  const s = SPEC[type], w = s.hw * 1.7, l = s.hl * 1.9, h = s.h; const g = (c, k) => ({ color: c, glow: k, metal: 0, rough: 0.6 });
-  return mergeParts([{ geo: B, m: M4(0, h * 0.36, 0, w, h * 0.42, l), color: 0xffffff, paint: 1, metal: 0.5, rough: 0.3 }, { geo: B, m: M4(0, h * 0.7, -l * 0.06, w * 0.76, h * 0.42, l * 0.52), color: 0x0a1420, metal: 0.9, rough: 0.1 }, { geo: B, m: M4(0, h * 0.12, 0, w * 0.8, 0.12, l * 0.8), ...g(type === 'pod' ? 0x7ad4ff : 0x2ad8ff, 2.2) },
-    { geo: B, m: M4(0, h * 0.38, l * 0.5, w * 0.8, 0.14, 0.1), ...g(0xe8f6ff, 4) }, { geo: B, m: M4(0, h * 0.45, -l * 0.5, w * 0.84, 0.14, 0.1), ...g(0xff1c3c, 3.4) }, { geo: B, m: M4(0, h * 0.4, -l * 0.5 - 2.6, 0.22, 0.05, 5), ...g(0xff2a4a, 0.8) }]);
-}
-/** Vẽ hàng loạt xe bằng InstancedMesh, 2 mức chi tiết. */
+const HI = 26 * 26, HI_CAP = 10;
+/** Vẽ hàng loạt xe bằng InstancedMesh, 3 mức chi tiết: cận cảnh (kèm kính trong), tầm trung, xa. */
 export class Fleet {
   constructor(scene, near, far) {
-    const m = vehicleMaterial(); this.sets = {}; for (const t of TYPES) { const mk = (g, cap, cast) => { const im = new THREE.InstancedMesh(g, m, cap); im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3).fill(1), 3); im.count = 0; im.frustumCulled = false; im.castShadow = cast; im.receiveShadow = true; im.layers.enable(1); scene.add(im); return im; }; this.sets[t] = { near: mk(vehicleGeometry(t), near, true), far: mk(farGeo(t), far, false) }; }
+    const m = vehicleMaterial(), gm = vehicleGlass(); this.sets = {}; const mk = (g, mt, cap, cast) => { const im = new THREE.InstancedMesh(g, mt, cap); im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3).fill(1), 3); im.count = 0; im.frustumCulled = false; im.castShadow = cast; im.receiveShadow = true; im.layers.enable(1); scene.add(im); return im; };
+    for (const t of TYPES) { const h = vehicleGeo(t, 'hi'), S = (this.sets[t] = { near: mk(vehicleGeo(t, 'mid'), m, near, true), far: mk(vehicleGeo(t, 'far'), m, far, false) }); if (h.body) { S.hi = mk(h.body, m, HI_CAP, true); if (h.glass) { S.gl = mk(h.glass, gm, HI_CAP, false); S.gl.renderOrder = 3; } } S.all = [S.near, S.far, S.hi, S.gl].filter(Boolean); }
   }
-  begin() { for (const t in this.sets) { this.sets[t].near.count = 0; this.sets[t].far.count = 0; } }
-  add(type, m, c, near) { const s = this.sets[type]; const im = near && s.near.count < s.near.instanceMatrix.count ? s.near : s.far; const k = im.count; if (k >= im.instanceMatrix.count) return; im.instanceMatrix.array.set(m, k * 16); const a = im.instanceColor.array; a[k * 3] = c.r; a[k * 3 + 1] = c.g; a[k * 3 + 2] = c.b; im.count = k + 1; }
-  end() { for (const t in this.sets) for (const im of [this.sets[t].near, this.sets[t].far]) { if (!im.count) { im.visible = false; continue; } im.visible = true; im.instanceMatrix.clearUpdateRanges(); im.instanceMatrix.addUpdateRange(0, im.count * 16); im.instanceMatrix.needsUpdate = true; im.instanceColor.clearUpdateRanges(); im.instanceColor.addUpdateRange(0, im.count * 3); im.instanceColor.needsUpdate = true; } }
+  begin() { for (const t in this.sets) for (const im of this.sets[t].all) im.count = 0; }
+  /** d2: bình phương khoảng cách nhìn; quá 90 m dùng bản xa. */
+  add(type, m, c, d2) { const s = this.sets[type]; if (d2 < HI && s.hi && s.hi.count < HI_CAP) { put(s.hi, m, c); if (s.gl) put(s.gl, m, c); } else if (d2 < 8100 && s.near.count < s.near.instanceMatrix.count) put(s.near, m, c); else put(s.far, m, c); }
+  end() { for (const t in this.sets) for (const im of this.sets[t].all) { if (!im.count) { im.visible = false; continue; } im.visible = true; im.instanceMatrix.clearUpdateRanges(); im.instanceMatrix.addUpdateRange(0, im.count * 16); im.instanceMatrix.needsUpdate = true; im.instanceColor.clearUpdateRanges(); im.instanceColor.addUpdateRange(0, im.count * 3); im.instanceColor.needsUpdate = true; } }
 }
+const put = (im, m, c) => { const k = im.count; if (k >= im.instanceMatrix.count) return; im.instanceMatrix.array.set(m, k * 16); const a = im.instanceColor.array; a[k * 3] = c.r; a[k * 3 + 1] = c.g; a[k * 3 + 2] = c.b; im.count = k + 1; };
 const colors = PAINTS.map((c) => new THREE.Color(c)); const YEL = new THREE.Color(0xffb020), WHITE = new THREE.Color(0xffffff);
 const DIR = [[0, 1], [1, 0], [0, -1], [-1, 0]]; // +z, +x, -z, -x
 const SPAN = 1700;
@@ -59,7 +55,7 @@ export class Traffic {
     this.t += dt; this.eye = cam.position; this.look = _v.set(0, 0, -1).applyQuaternion(cam.quaternion); const F = this.fleet; F.begin(); const e = cam.position;
     for (let k = 0; k < this.nAir; k++) {
       const a = this.air[k]; a.s = (a.s + a.v * dt) % SPAN; const ce = a.ax === 'x' ? e.x : e.z; let u = a.s * a.dir - ce; u -= Math.floor(u / SPAN + 0.5) * SPAN; const w = u; u += ce; if (a.gone > 0) { a.gone -= dt; continue; } a.off *= 1 - damp(0.8, dt); if (a.ax === 'x') { a.x = u; a.z = a.c + a.off; } else { a.z = u; a.x = a.c + a.off; } const edge = clamp((SPAN / 2 - Math.abs(w)) / 60); if (edge <= 0.02) continue; const y = a.y + Math.sin(this.t * 1.3 + k) * 0.25; a.cy = y;
-      const s = edge, m = _m; if (a.ax === 'x') { m[0] = 0; m[2] = -s * a.dir; m[8] = s * a.dir; m[10] = 0; } else { m[0] = s * a.dir; m[2] = 0; m[8] = 0; m[10] = s * a.dir; } m[5] = s; m[12] = a.x; m[13] = y; m[14] = a.z; const d2 = (a.x - e.x) ** 2 + (y - e.y) ** 2 + (a.z - e.z) ** 2; F.add(a.type, m, a.col, d2 < 8100);
+      const s = edge, m = _m; if (a.ax === 'x') { m[0] = 0; m[2] = -s * a.dir; m[8] = s * a.dir; m[10] = 0; } else { m[0] = s * a.dir; m[2] = 0; m[8] = 0; m[10] = s * a.dir; } m[5] = s; m[12] = a.x; m[13] = y; m[14] = a.z; const d2 = (a.x - e.x) ** 2 + (y - e.y) ** 2 + (a.z - e.z) ** 2; F.add(a.type, m, a.col, d2);
     }
     const first = !this.started; this.started = true;
     for (let k = 0; k < this.nCars; k++) {
@@ -70,7 +66,7 @@ export class Traffic {
       let honk = false; for (const o of obstacles) { const dx = o.x - c.x, dz = o.z - c.z, f = dx * fx + dz * fz; if (f < 0 || f > see + o.r) continue; if (o.y > 4) continue; const l = Math.abs(dx * fz - dz * fx); if (l < 1.4 + o.r) { want = Math.min(want, Math.max(0, (f - my - o.r - 1.2) * 0.8)); honk = true; } }
       if (c.panic > 0) { c.panic -= dt; want = Math.max(want, 22); }
       c.v += clamp(want - c.v, -26 * dt, 7 * dt); if (c.v < 0.4) { c.stuck += dt; if (honk && c.stuck > 2.2) { c.stuck = -4 - Math.random() * 6; this.onHonk?.(c); } if (c.stuck > 26 && !this.inView(c)) { c.alive = false; continue; } } else c.stuck = Math.min(c.stuck, 0);
-      c.s += c.v * dt; if (c.turn) { if (c.s >= c.turn.L) { c.s = 17 + (c.s - c.turn.L); c.turn = null; } } else if (c.s >= 103) this.beginTurn(c); this.place(c); c.yaw = lerpAngle(c.yaw, c.tyaw, damp(12, dt)); const y = 0.42 + Math.sin(this.t * 2.1 + c.bob) * 0.05; c.y = y; const cs = Math.cos(c.yaw), sn = Math.sin(c.yaw), m = _m; m[0] = cs; m[2] = -sn; m[8] = sn; m[10] = cs; m[5] = 1; m[12] = c.x; m[13] = y; m[14] = c.z; F.add(c.type, m, c.col, (c.x - e.x) ** 2 + (c.z - e.z) ** 2 + e.y * e.y < 9000);
+      c.s += c.v * dt; if (c.turn) { if (c.s >= c.turn.L) { c.s = 17 + (c.s - c.turn.L); c.turn = null; } } else if (c.s >= 103) this.beginTurn(c); this.place(c); c.yaw = lerpAngle(c.yaw, c.tyaw, damp(12, dt)); const y = 0.42 + Math.sin(this.t * 2.1 + c.bob) * 0.05; c.y = y; const cs = Math.cos(c.yaw), sn = Math.sin(c.yaw), m = _m; m[0] = cs; m[2] = -sn; m[8] = sn; m[10] = cs; m[5] = 1; m[12] = c.x; m[13] = y; m[14] = c.z; F.add(c.type, m, c.col, (c.x - e.x) ** 2 + (c.z - e.z) ** 2 + e.y * e.y);
     }
     F.end();
   }

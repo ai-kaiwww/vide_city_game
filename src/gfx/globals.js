@@ -78,6 +78,8 @@ THREE.ShaderChunk.fog_fragment = `#ifdef USE_FOG\n gl_FragColor.rgb = applyAtmo(
 // ---- Nắng, bóng, bầu trời bị che và ánh sáng dội cho MỌI vật liệu chuẩn ----
 {
   const C = THREE.ShaderChunk, sub = (k, a, b) => { if (!C[k].includes(a)) throw new Error('three.js đổi shader: ' + k); C[k] = C[k].replace(a, b); };
+  { // đèn điểm, đèn rọi đang tắt hoặc ngoài tầm chiếu thì khỏi tính: ban ngày cả thành phố nhẹ hẳn đi
+    let n = 0; C.lights_fragment_begin = C.lights_fragment_begin.replace(/RE_Direct\( directLight, geometryPosition/g, (m) => (n++ < 2 ? 'if(directLight.visible) ' + m : m)); if (n < 3) throw new Error('three.js đổi shader: vòng lặp đèn'); }
   sub('lights_fragment_begin', 'IncidentLight directLight;', `IncidentLight directLight;
 #ifdef USE_FOG
   vec3 cWP=cameraPosition+vFogV*mat3(viewMatrix), cWN=inverseTransformDirection(normal,viewMatrix); vec2 cSky=uLite>.5?vec2(.75,.6):citySky(cWP,cWN);

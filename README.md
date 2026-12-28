@@ -19,12 +19,14 @@ Thư mục `dist/` là trang tĩnh, đưa lên máy chủ nào cũng được. V
 
 - Thành phố 16×16 ô phố với 12 khu: Đại Lộ Vice, Lõi Hologram, Phố Cổ 2099, Kênh Ngân Hà, Vườn Treo, Cảng Vũ Trụ…
 - 8 loại xe, xe nào cũng vừa chạy đường vừa bay được. Có ba lô phản lực để bay không cần xe.
-- 6 nhiệm vụ cốt truyện với trùm cuối, thêm đua Vòng Mây, chạy taxi và 24 viên Ngọc Ký Ức giấu khắp nơi.
+- 6 nhiệm vụ cốt truyện với trùm cuối, thêm đua Vòng Mây, chạy taxi và 25 viên Ngọc Ký Ức giấu khắp nơi.
 - Cảnh sát Thiết Ưng 5 sao: mất dấu thì họ lùng quanh chỗ cuối cùng nhìn thấy bạn.
 - Cửa hàng vũ khí, quán ăn, tiệm sơn xe, showroom, 4 đài radio.
 - Ngày đêm, mưa, đường ướt phản chiếu, bóng đổ, tia nắng.
 - Kính nhà soi mây trời và nhà đối diện, bóng nắng phủ cả thành phố, nắng dội từ tường trắng. Biển có sóng vỗ bờ và bọt.
 - Vỉa hè có hàng cây, bồn hoa, quán cà phê, bảng hologram, đài phun nước.
+- Sáu đảo bay có rừng cây, biệt thự, hồ, thác nước; vòng quay Mắt Rồng trình diễn ánh sáng ban đêm; tên lửa Lạc Long 7 phóng lên rồi tự quay về đáp.
+- Bản đồ nổi 3D, đấu súng và rượt đuổi có vụ nổ, khói, mảnh vỡ.
 - Tự lưu tiến độ trong trình duyệt.
 
 ## Phím điều khiển

@@ -92,7 +92,7 @@ class App {
   frame(now) {
     if (this.dead) return; requestAnimationFrame((n) => this.frame(n)); const ms = now - this.last; this.last = now; const dt = Math.min(0.05, Math.max(0.001, ms / 1000)), I = this.input, g = this.game; I.poll(dt);
     if (this.mapOpen) { if (I.pressed('map') || I.pressed('pause')) this.toggleMap(false); } else if (this.hud.shopUi.isOpen) { if (I.pressed('pause')) this.hud.shopUi.close(); } else if (this.menu.isOpen) { if (I.pressed('pause')) this.menu.close(); } else if (this.live) { if (I.pressed('pause')) this.pause(); else if (I.pressed('map') && !g.cut) this.toggleMap(true); }
-    if (this.held) { I.end(); if (this.dirty) { this.dirty = false; this.r.info.reset(); this.pipe.render(); } this.avg = 0; return; }
+    if (this.mapOpen) this.hud.map.tick(dt); if (this.held) { I.end(); if (this.dirty) { this.dirty = false; this.r.info.reset(); this.pipe.render(); } this.avg = 0; return; }
     if (g.state === 'menu') this.fly(dt); g.update(dt, I); if (g.state === 'play') this.hud.frame(dt); I.end(); this.r.info.reset(); this.pipe.render(); this.adapt(ms, dt);
     if (this.opt.fps) { this.fc = (this.fc || 0) + 1; this.ft = (this.ft || 0) + ms; if (this.ft > 500) { this.fpsE.textContent = `${Math.round(this.fc * 1000 / this.ft)} FPS · ${this.quality.name} ${Math.round(this.pipe.scale * 100)}%`; this.fc = this.ft = 0; } } else if (this.fpsE.textContent) this.fpsE.textContent = '';
   }

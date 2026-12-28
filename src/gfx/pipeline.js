@@ -48,13 +48,14 @@ export class Pipeline {
       { t: { value: null }, tD: { value: null }, sp: { value: new THREE.Vector2() }, k: { value: 0 } });
 
     this.mFinal = mat(/* glsl */ `
-      uniform sampler2D t,tB,tAO,tR; uniform float uTime,exposure,boost,hurt,fade,gray,aoOn,glitch,flare; uniform vec2 res,sun; uniform vec3 sunCol;
+      uniform sampler2D t,tB,tAO,tR; uniform float uTime,exposure,boost,hurt,fade,gray,aoOn,glitch,flare; uniform vec2 res,sun; uniform vec3 sunCol; uniform vec4 wv[3];
       vec3 aces(vec3 v){ const mat3 A=mat3(.59719,.076,.0284,.35458,.90834,.13383,.04823,.01566,.83777); const mat3 B=mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602);
         v=A*v; v=(v*(v+.0245786)-.000090537)/(v*(.983729*v+.432951)+.238081); return clamp(B*v,0.,1.); }
       vec3 S(vec2 u){ return texture2D(t,u).rgb*(aoOn>.5?mix(1.,texture2D(tAO,u).r,.85):1.); }
       void main(){
         vec2 u=vUv, c=u-.5; float r2=dot(c,c);
         if(glitch>.001){ float l=floor(u.y*40.); float n=fract(sin(l*91.7+floor(uTime*24.)*13.1)*4758.5); u.x+=(n-.5)*.06*glitch*step(.7,n); }
+        for(int i=0;i<3;i++){ vec4 w=wv[i]; if(w.w<=0.) continue; vec2 d=(u-w.xy)*vec2(res.x/res.y,1.); float l=length(d)+1e-4, k=(l-w.z)/(w.z*.16+.012); u-=d/l*exp(-k*k)*k*w.w*vec2(res.y/res.x,1.); }
         vec3 col; float ca=(.0011+boost*.006+hurt*.004+glitch*.01)*r2*4.;
         if(boost>.02){ vec3 s=vec3(0.); for(int i=0;i<8;i++){ float f=float(i)/8.; vec2 q=.5+(u-.5)*(1.-f*boost*.075*smoothstep(.02,.3,r2)); s+=vec3(S(q+c*ca).r,S(q).g,S(q-c*ca).b);} col=s/8.; }
         else col=vec3(S(u+c*ca).r,S(u).g,S(u-c*ca).b);
@@ -77,7 +78,7 @@ export class Pipeline {
         col=pow(max(col,0.),vec3(1./2.2));
         col+=(fract(sin(dot(gl_FragCoord.xy+uTime*61.,vec2(12.9898,78.233)))*43758.5453)-.5)*.018;
         gl_FragColor=vec4(col,dot(col,vec3(.299,.587,.114)));
-      }`, { t: { value: null }, tB: { value: null }, tAO: { value: null }, tR: { value: null }, uTime: G.uTime, exposure: { value: 1 }, boost: { value: 0 }, hurt: { value: 0 }, fade: { value: 0 }, gray: { value: 0 }, glitch: { value: 0 }, aoOn: { value: 0 }, flare: { value: 0 }, res: { value: new THREE.Vector2() }, sun: { value: new THREE.Vector2() }, sunCol: { value: new THREE.Color() } });
+      }`, { t: { value: null }, tB: { value: null }, tAO: { value: null }, tR: { value: null }, uTime: G.uTime, exposure: { value: 1 }, boost: { value: 0 }, hurt: { value: 0 }, fade: { value: 0 }, gray: { value: 0 }, glitch: { value: 0 }, aoOn: { value: 0 }, flare: { value: 0 }, res: { value: new THREE.Vector2() }, sun: { value: new THREE.Vector2() }, sunCol: { value: new THREE.Color() }, wv: { value: [new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4()] } });
     this.mFXAA = mat(`uniform sampler2D t; uniform vec2 px; void main(){ vec4 M=texture2D(t,vUv);
       float nw=texture2D(t,vUv+vec2(-1.,-1.)*px).a,ne=texture2D(t,vUv+vec2(1.,-1.)*px).a,sw=texture2D(t,vUv+vec2(-1.,1.)*px).a,se=texture2D(t,vUv+px).a;
       float mn=min(M.a,min(min(nw,ne),min(sw,se))),mx=max(M.a,max(max(nw,ne),max(sw,se))); if(mx-mn<max(.03,mx*.09)){gl_FragColor=vec4(M.rgb,1.);return;}
@@ -170,6 +171,8 @@ export class Pipeline {
     if (this.rays && facing > 0) {
       const u = this.mRays.uniforms; u.t.value = tex; u.tD.value = dep; u.sp.value.set(sx, sy); u.k.value = facing * 0.55 * dayK; this.pass(this.mRays, this.rays); F.tR.value = this.rays.texture;
     } else F.tR.value = this.black;
+    // sóng xung kích của các vụ nổ gần: bẻ cong hình ảnh theo vòng lan
+    for (let i = 0; i < 3; i++) { const w = this.warp?.[i], v = F.wv.value[i]; v.w = 0; if (!w) continue; _t.copy(w.p).applyMatrix4(camera.matrixWorldInverse); const z = -_t.z; if (z < 1) continue; _t.copy(w.p).project(camera); const e = w.t / w.life; v.set(_t.x * 0.5 + 0.5, _t.y * 0.5 + 0.5, w.R * (1 - (1 - e) ** 2.2) / (z * 2 * Math.tan(camera.fov * Math.PI / 360)), Math.min(0.05, 0.034 * w.k * Math.min(1.5, w.R * 2 / z)) * (1 - e) ** 1.5); }
     F.t.value = tex; F.tB.value = this.mips[0].texture; F.exposure.value = fx.exposure; F.boost.value = fx.boost; F.hurt.value = fx.hurt; F.fade.value = fx.fade; F.gray.value = fx.gray; F.glitch.value = fx.glitch;
     F.res.value.set(this.w, this.h); F.sun.value.set(sx, sy); F.sunCol.value.copy(G.uFogB.value); F.flare.value = this.flareVis * facing * dayK * (Math.abs(_t.x) < 1.1 && Math.abs(_t.y) < 1.1 ? 1 : 0);
     this.pass(this.mFinal, this.ldr);

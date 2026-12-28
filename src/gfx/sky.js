@@ -72,7 +72,7 @@ void main(){
       float bn=texture2D(uNoise,vec2(lat*1.3+.1,lat*.4+n.x*.05)).r;
       vec3 pc1=mix(vec3(.86,.93,1.),vec3(.26,.52,.92),smoothstep(.35,.65,bn));
       pc1=mix(pc1,vec3(.96,.98,1.),smoothstep(.55,.75,texture2D(uNoise,vec2(lat*3.,n.x*.12)).g)*.6);
-      float rim=pow(1.-max(dot(n,-rd),0.),3.);
+      float rim=pow(max(1.-max(dot(n,-rd),0.),0.),3.);
       pcol=pc1*lit*.95+rim*lit*vec3(.6,.85,1.)*.8;
     }
     float pd=dot(rn,rd); float rt=dot(rn,pc)/pd; vec3 rp=rd*rt-pc; float rr=length(rp);
@@ -97,7 +97,7 @@ void main(){
     float pan=step(.12,fract(seg*46.));
     vec3 oc=mix(vec3(.80,.88,.98)*(.25+day*.75),vec3(.16,.24,.40),uNight);
     oc+=step(.80,h11(floor(seg*420.)))*vec3(.8,.93,1.)*uNight*1.6*step(abs(od),ow*.4);
-    oc+=exp(-pow((abs(od)-ow*.8)/.0007,2.))*vec3(.3,.9,1.)*(.35+uNight*1.6);
+    oc+=exp(-pow(abs((abs(od)-ow*.8)/.0007),2.))*vec3(.3,.9,1.)*(.35+uNight*1.6);
     col=mix(col,oc*(.6+.4*pan),o*smoothstep(.0,.22,y)*mix(.55,.95,uNight));
     // Cực quang
     float au=texture2D(uNoise,vec2(rd.x/(y+.25)*.22+uTime*.002,rd.z*.12)).r;
