@@ -28,6 +28,7 @@ Thư mục `dist/` là trang tĩnh, đưa lên máy chủ nào cũng được. V
 - Sáu đảo bay có rừng cây, biệt thự, hồ, thác nước; vòng quay Mắt Rồng trình diễn ánh sáng ban đêm; tên lửa Lạc Long 7 phóng lên rồi tự quay về đáp.
 - Bản đồ nổi 3D, đấu súng và rượt đuổi có vụ nổ, khói, mảnh vỡ.
 - Tự lưu tiến độ trong trình duyệt.
+- Mở kênh YouTube và TikTok của chủ game lúc vào chơi và sau mỗi 10 phút chơi (sửa link trong `src/core/links.js`).
 
 ## Phím điều khiển
 

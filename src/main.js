@@ -15,6 +15,7 @@ import { Decor } from './world/decor.js';
 import { loadModels } from './core/assets.js';
 import { Audio3000 } from './core/audio.js';
 import { Input } from './core/input.js';
+import { Links } from './core/links.js';
 import { setCarModels } from './entities/vehicleModels.js';
 import { initRigs } from './entities/rig.js';
 import { Game } from './game/game.js';
@@ -40,7 +41,7 @@ class App {
     this.light = new CityLight(r, col); sky.light = this.light;
     const M = await models; setCarModels(M.car_hi.scene, M.car_lo.scene); initRigs(M); load.set(0.58, 'Đang thả xe bay lên trời…'); await breathe();
     const props = new Props(scene, city), traffic = new Traffic(scene, QUALITY.high), decor = new Decor(scene, city, M); await breathe();
-    this.city = city; const pipe = (this.pipe = new Pipeline(r, scene, camera)); this.input = new Input(canvas); this.hud = new Hud(ui); this.audio = new Audio3000();
+    this.city = city; const pipe = (this.pipe = new Pipeline(r, scene, camera)); this.input = new Input(canvas); this.hud = new Hud(ui); this.audio = new Audio3000(); this.links = new Links(this);
     const game = (this.game = new Game({ scene, camera, pipe, sky, col, city, props, traffic, decor, audio: this.audio, hud: this.hud, input: this.input })); this.opt = game.opt; this.opt.fps ??= false;
     load.set(0.64, 'Đang gọi dân cư ra phố…'); for (const p of game.prewarm(QUALITY.high)) { load.set(0.64 + p * 0.12); await breathe(); }
     this.hud.attach(game); this.hud.thumbs = (list, color) => thumbs(r, scene, list, color); this.hud.onShop = (on) => this.hold(on); this.menu = new Menu(ui, this); this.applyOpt();
@@ -79,7 +80,7 @@ class App {
   applyOpt() { const o = this.opt; this.audio.vol = o.vol; this.audio.mus = o.mus; this.input.sens = o.sens; }
   setOpt(k, v) { this.opt[k] = v; this.applyOpt(); if (k === 'quality') { this.setTier(v === 'auto' ? (this.bench ? (this.bench > 34 ? 'low' : this.bench > 15.5 ? 'medium' : 'high') : this.tier) : v); this.dirty = true; } this.game.saveOpt(); }
   toMenu() { this.game.state = 'menu'; this.held = false; this.input.enabled = false; this.input.unlock(); this.hud.show(false); this.menu.show(true); this.shot = 0; this.shotT = 0; this.sky.hour = 9.6; this.sky.apply(true); this.game.traffic.started = false; }
-  play() { this.menu.show(false); this.game.cine = null; this.game.fadeV = undefined; this.pipe.fx.fade = 1; this.game.begin(); this.game.fadeTo(0); this.hud.show(true); this.hold(false); }
+  play() { this.menu.show(false); this.game.cine = null; this.game.fadeV = undefined; this.pipe.fx.fade = 1; this.game.begin(); this.game.fadeTo(0); this.hud.show(true); this.hold(false); this.links.start(); }
   cont() { this.game.load(); this.play(); }
   new() { this.game.reset(); this.sky.hour = 8.6; this.sky.apply(true); this.play(); setTimeout(() => this.hud.toast('Ông Sáu Titan đang đợi ở dấu ! gần bãi biển', 5), 1600); }
   pause() { if (!this.live) return; this.hold(true); this.menu.open('stat', true); }
@@ -93,7 +94,7 @@ class App {
     if (this.dead) return; requestAnimationFrame((n) => this.frame(n)); const ms = now - this.last; this.last = now; const dt = Math.min(0.05, Math.max(0.001, ms / 1000)), I = this.input, g = this.game; I.poll(dt);
     if (this.mapOpen) { if (I.pressed('map') || I.pressed('pause')) this.toggleMap(false); } else if (this.hud.shopUi.isOpen) { if (I.pressed('pause')) this.hud.shopUi.close(); } else if (this.menu.isOpen) { if (I.pressed('pause')) this.menu.close(); } else if (this.live) { if (I.pressed('pause')) this.pause(); else if (I.pressed('map') && !g.cut) this.toggleMap(true); }
     if (this.mapOpen) this.hud.map.tick(dt); if (this.held) { I.end(); if (this.dirty) { this.dirty = false; this.r.info.reset(); this.pipe.render(); } this.avg = 0; return; }
-    if (g.state === 'menu') this.fly(dt); g.update(dt, I); if (g.state === 'play') this.hud.frame(dt); I.end(); this.r.info.reset(); this.pipe.render(); this.adapt(ms, dt);
+    if (g.state === 'menu') this.fly(dt); else if (this.live) this.links.tick(ms / 1000); g.update(dt, I); if (g.state === 'play') this.hud.frame(dt); I.end(); this.r.info.reset(); this.pipe.render(); this.adapt(ms, dt);
     if (this.opt.fps) { this.fc = (this.fc || 0) + 1; this.ft = (this.ft || 0) + ms; if (this.ft > 500) { this.fpsE.textContent = `${Math.round(this.fc * 1000 / this.ft)} FPS · ${this.quality.name} ${Math.round(this.pipe.scale * 100)}%`; this.fc = this.ft = 0; } } else if (this.fpsE.textContent) this.fpsE.textContent = '';
   }
   fly(dt) { const D = 13, S = SHOTS[this.shot]; const fresh = this.shotT === 0; this.shotT += dt; const k = this.shotT / D, e = k * 0.75 + smooth(0, 1, k) * 0.25; this.game.cine = [S[0].clone().lerp(S[1], e), S[2].clone().lerp(S[3], e)]; if (fresh) { this.camera.position.copy(S[0]); this.game.traffic.started = false; } const f = this.pipe.fx; f.fade = Math.max(0, 1 - this.shotT / 0.7, (this.shotT - D + 0.6) / 0.6); if (this.shotT > D) { this.shotT = 0; this.shot = (this.shot + 1) % SHOTS.length; } }
